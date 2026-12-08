@@ -17,6 +17,7 @@ import {
   SearchGlassIcon,
 } from "@thesvg/ui-react";
 import { toast } from "@/components/ui/sonner";
+import { setPendingRepo } from "@/lib/pending-repo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -277,14 +278,7 @@ export function GitHubConnectPicker({
       if (defaultCollapsed) setExpanded(false);
       return;
     }
-    try {
-      window.sessionStorage.setItem(
-        "falconcloud-pending-deploy",
-        JSON.stringify({ repo: repo.htmlUrl, autoDetect: true })
-      );
-    } catch {
-      // ignore storage errors
-    }
+    setPendingRepo(repo.htmlUrl);
     router.push("/deploy/new");
   };
 

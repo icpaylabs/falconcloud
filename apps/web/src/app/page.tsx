@@ -39,6 +39,7 @@ import { GitHubConnectPicker } from "@/components/github-connect-picker";
 import { StatusBadge } from "@/components/status-badge";
 import { DEPLOYMENT_STATUS } from "@/lib/constants";
 import { formatBytes, formatDuration } from "@/lib/utils";
+import { setPendingRepo } from "@/lib/pending-repo";
 
 interface RecentDeployment {
   id: string;
@@ -128,14 +129,7 @@ export default function HomePage() {
     setNavigating(true);
     const cleaned = repoUrl.trim();
     if (cleaned) {
-      try {
-        window.sessionStorage.setItem(
-          "falconcloud-pending-deploy",
-          JSON.stringify({ repo: cleaned, autoDetect: true })
-        );
-      } catch {
-        // ignore storage errors
-      }
+      setPendingRepo(cleaned);
     }
     router.push("/deploy/new");
   };
