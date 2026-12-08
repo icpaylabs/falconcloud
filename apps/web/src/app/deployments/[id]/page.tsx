@@ -48,7 +48,7 @@ import {
 import { QrCode } from "@/components/qr-code";
 import { StatusBadge } from "@/components/status-badge";
 import { DEPLOYMENT_PHASES as PHASES } from "@/lib/constants";
-import { formatBytes, formatCycles, formatDuration, formatE8s } from "@/lib/utils";
+import { formatBytes, formatCycles, formatDuration, formatE8s, safeCopyToClipboard } from "@/lib/utils";
 
 interface DeploymentDetail {
   id: string;
@@ -294,14 +294,14 @@ export default function DeploymentDetailPage() {
   }, [deployment?.status, verifyPayment]);
 
   const copyText = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const ok = await safeCopyToClipboard(text);
+    if (ok) {
       toast.success(`Successfully copied ${label}`);
       if (label === "Logs") {
         setCopiedLogs(true);
         setTimeout(() => setCopiedLogs(false), 2000);
       }
-    } catch {
+    } else {
       toast.error(`Failed to copy ${label}`);
     }
   };

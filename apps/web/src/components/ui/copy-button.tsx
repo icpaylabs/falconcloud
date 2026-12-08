@@ -7,14 +7,10 @@ import { CopyGlassIcon, CheckGlassOutlineIcon } from "@thesvg/ui-react"
 import { toast } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/ui/utils"
+import { safeCopyToClipboard } from "@/lib/utils"
 
 async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
+  return safeCopyToClipboard(text)
 }
 
 export interface CopyIconIndicatorProps {

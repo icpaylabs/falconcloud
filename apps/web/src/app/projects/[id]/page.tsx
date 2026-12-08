@@ -60,7 +60,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { FrameworkBadge } from "@/components/framework-badge";
 import { StatusBadge } from "@/components/status-badge";
-import { formatBytes, formatCycles, formatDuration, parseSafeBigInt } from "@/lib/utils";
+import { formatBytes, formatCycles, formatDuration, parseSafeBigInt, safeCopyToClipboard } from "@/lib/utils";
 
 interface ProjectRecord {
   id: string;
@@ -464,8 +464,12 @@ function ProjectDetailContent() {
   };
 
   const handleCopyDns = async (hostname: string, canisterId: string) => {
-    await navigator.clipboard.writeText(buildDnsZoneContent(hostname, canisterId));
-    toast.success(`Copied DNS records for ${hostname}`);
+    const ok = await safeCopyToClipboard(buildDnsZoneContent(hostname, canisterId));
+    if (ok) {
+      toast.success(`Copied DNS records for ${hostname}`);
+    } else {
+      toast.error(`Failed to copy DNS records for ${hostname}`);
+    }
   };
 
   const handleExportDns = (hostname: string, canisterId: string) => {
