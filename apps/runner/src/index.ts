@@ -1177,11 +1177,30 @@ async function executeBuildJob(input: BuildJobInput): Promise<void> {
       input.githubToken
     );
 
-    const projectDir = path.resolve(repoDir, rootDir);
-    if (!fs.existsSync(projectDir)) {
-      throw new Error(`Root directory "${rootDir}" does not exist in repo`);
+    let effectiveRootDir = rootDir;
+    const rootHasManifest =
+      fs.existsSync(path.join(repoDir, "package.json")) ||
+      fs.existsSync(path.join(repoDir, "index.html"));
+    if (effectiveRootDir === "." && !rootHasManifest) {
+      const candidates = discoverFrontendRootDirs(repoDir);
+      if (candidates.length > 0) {
+        effectiveRootDir = candidates[0].path;
+        await sendLog(
+          callbackBaseUrl,
+          deploymentId,
+          "cloning",
+          "info",
+          `[Auto-Detect] Selected frontend directory: ${effectiveRootDir}/`
+        );
+      }
     }
 
+    const projectDir = path.resolve(repoDir, effectiveRootDir);
+    if (!fs.existsSync(projectDir)) {
+      throw new Error(`Root directory "${effectiveRootDir}" does not exist in repo`);
+    }
+
+    const hasPackageJson = fs.existsSync(path.join(projectDir, "package.json"));
     const detected = detectStack(projectDir);
     await sendLog(
       callbackBaseUrl,
@@ -1235,7 +1254,9 @@ async function executeBuildJob(input: BuildJobInput): Promise<void> {
     }
 
     // 2. Installing
-    const installCmd = input.installCmd?.trim() || detected.installCmd;
+    const installCmd = hasPackageJson
+      ? input.installCmd?.trim() || detected.installCmd
+      : "";
     if (installCmd) {
       await sendLog(
         callbackBaseUrl,
@@ -1281,7 +1302,9 @@ async function executeBuildJob(input: BuildJobInput): Promise<void> {
     }
 
     // 3. Building
-    const buildCmd = input.buildCmd?.trim() || detected.buildCmd;
+    const buildCmd = hasPackageJson
+      ? input.buildCmd?.trim() || detected.buildCmd
+      : "";
     if (buildCmd) {
       await sendLog(
         callbackBaseUrl,
@@ -1331,7 +1354,12 @@ async function executeBuildJob(input: BuildJobInput): Promise<void> {
       if (fs.existsSync(file)) fs.rmSync(file, { force: true });
     }
 
-    const outRel = input.outputDir?.trim() || detected.outputDir || ".";
+    const rawOut = input.outputDir?.trim();
+    const outRel = !hasPackageJson
+      ? "."
+      : rawOut && !(detected.framework === "nextjs" && rawOut === "dist")
+        ? rawOut
+        : detected.outputDir || ".";
     const builtOutDir = path.resolve(projectDir, outRel);
     if (!fs.existsSync(builtOutDir)) {
       throw new Error(
