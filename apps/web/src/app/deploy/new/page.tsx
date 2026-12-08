@@ -142,6 +142,8 @@ function NewDeployForm() {
           autoSelectedRootDir?: boolean;
           detectedRootDirs?: DetectedRootCandidate[];
           allDirectories?: string[];
+          branches?: string[];
+          isPrivate?: boolean;
           detection?: StackDetectionResult;
           error?: string;
         };
@@ -158,6 +160,12 @@ function NewDeployForm() {
         setDetectedRootDirs(data.detectedRootDirs ?? []);
         if (data.allDirectories && data.allDirectories.length > 0) {
           setRepoDirectories(data.allDirectories);
+        }
+        if (data.branches && data.branches.length > 0) {
+          setRepoBranches(data.branches);
+        }
+        if (typeof data.isPrivate === "boolean") {
+          setRepoIsPrivate(data.isPrivate);
         }
         setDetection(data.detection);
         setInstallCmd(data.detection.installCmd);
@@ -350,21 +358,23 @@ function NewDeployForm() {
     envRows,
   ]);
 
-  useEffect(() => {
-    if (skipNextInspectRef.current) {
-      skipNextInspectRef.current = false;
-      return;
-    }
-    const trimmed = repoUrl.trim();
-    if (!/^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\/[\w.-]+\/[\w.-]+/i.test(trimmed)) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      void inspectGithubRepo(trimmed);
-    }, 600);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repoUrl, githubToken]);
+  const repoInspectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleInspect = useCallback(
+    (nextUrl: string) => {
+      if (repoInspectTimerRef.current) {
+        clearTimeout(repoInspectTimerRef.current);
+      }
+      const trimmed = nextUrl.trim();
+      if (!/^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\/[\w.-]+\/[\w.-]+/i.test(trimmed)) {
+        return;
+      }
+      repoInspectTimerRef.current = setTimeout(() => {
+        void inspectGithubRepo(trimmed);
+      }, 600);
+    },
+    [inspectGithubRepo]
+  );
 
   const syncRawToTable = () => {
     const parsed = parseEnvText(rawEnv);
@@ -499,7 +509,11 @@ function NewDeployForm() {
               <Input
                 id="repo-url"
                 value={repoUrl}
-                onChange={(e) => setRepoUrl(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setRepoUrl(val);
+                  scheduleInspect(val);
+                }}
                 placeholder="https://github.com/owner/repo"
               />
               <Button
