@@ -235,13 +235,33 @@ function NewDeployForm() {
       })
       .catch(() => undefined);
 
-    const repo = searchParams.get("repo");
-    const auto = searchParams.get("autoDetect");
-    if (repo) {
-      if (auto === "1") {
+    let pendingRepo = searchParams.get("repo");
+    let pendingAuto = searchParams.get("autoDetect") === "1";
+    if (!pendingRepo) {
+      try {
+        const rawPending = window.sessionStorage.getItem("falconcloud-pending-deploy");
+        if (rawPending) {
+          window.sessionStorage.removeItem("falconcloud-pending-deploy");
+          const parsed = JSON.parse(rawPending) as {
+            repo?: string;
+            autoDetect?: boolean;
+          };
+          if (parsed.repo) {
+            pendingRepo = parsed.repo;
+            pendingAuto = Boolean(parsed.autoDetect);
+          }
+        }
+      } catch {
+        // ignore invalid pending payload
+      }
+    }
+
+    if (pendingRepo) {
+      setRepoUrl(pendingRepo);
+      if (pendingAuto) {
         skipNextInspectRef.current = true;
-        lastInspectedKeyRef.current = `${repo.trim()}||${(savedTok ?? "").trim()}`;
-        void runDetect(repo);
+        lastInspectedKeyRef.current = `${pendingRepo.trim()}||${(savedTok ?? "").trim()}`;
+        void runDetect(pendingRepo);
       }
     } else {
       try {

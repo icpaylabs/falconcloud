@@ -127,12 +127,17 @@ export default function HomePage() {
     e.preventDefault();
     setNavigating(true);
     const cleaned = repoUrl.trim();
-    if (!cleaned) {
-      router.push("/deploy/new");
-      return;
+    if (cleaned) {
+      try {
+        window.sessionStorage.setItem(
+          "falconcloud-pending-deploy",
+          JSON.stringify({ repo: cleaned, autoDetect: true })
+        );
+      } catch {
+        // ignore storage errors
+      }
     }
-    const params = new URLSearchParams({ repo: cleaned, autoDetect: "1" });
-    router.push(`/deploy/new?${params.toString()}`);
+    router.push("/deploy/new");
   };
 
   const liveCount = deployments.filter(

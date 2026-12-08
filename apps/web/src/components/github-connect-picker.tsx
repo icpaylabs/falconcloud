@@ -277,11 +277,15 @@ export function GitHubConnectPicker({
       if (defaultCollapsed) setExpanded(false);
       return;
     }
-    const params = new URLSearchParams({
-      repo: repo.htmlUrl,
-      autoDetect: "1",
-    });
-    router.push(`/deploy/new?${params.toString()}`);
+    try {
+      window.sessionStorage.setItem(
+        "falconcloud-pending-deploy",
+        JSON.stringify({ repo: repo.htmlUrl, autoDetect: true })
+      );
+    } catch {
+      // ignore storage errors
+    }
+    router.push("/deploy/new");
   };
 
   return (
