@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { FrameworkBadge } from "@/components/framework-badge";
 import { GitHubConnectPicker } from "@/components/github-connect-picker";
 import { StatusBadge } from "@/components/status-badge";
@@ -85,6 +86,7 @@ export default function HomePage() {
   const [deployments, setDeployments] = useState<RecentDeployment[]>([]);
   const [projectCount, setProjectCount] = useState(0);
   const [runnerHealthy, setRunnerHealthy] = useState<boolean | null>(null);
+  const [navigating, setNavigating] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -123,6 +125,7 @@ export default function HomePage() {
 
   const handleQuickStart = (e: React.FormEvent) => {
     e.preventDefault();
+    setNavigating(true);
     const cleaned = repoUrl.trim();
     if (!cleaned) {
       router.push("/deploy/new");
@@ -173,10 +176,19 @@ export default function HomePage() {
                 className="h-10 pl-10 text-sm"
               />
             </div>
-            <Button type="submit" size="lg">
-              <RocketGlassIcon className="size-4" />
-              Detect &amp; Deploy
-              <ArrowRightGlassIcon className="size-4" />
+            <Button type="submit" size="lg" disabled={navigating}>
+              {navigating ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Deploying...
+                </>
+              ) : (
+                <>
+                  <RocketGlassIcon className="size-4" />
+                  Deploy
+                  <ArrowRightGlassIcon className="size-4" />
+                </>
+              )}
             </Button>
           </form>
 
