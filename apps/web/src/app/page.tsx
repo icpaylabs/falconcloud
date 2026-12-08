@@ -142,18 +142,20 @@ export default function HomePage() {
         <div className="pointer-events-none absolute -top-24 right-0 size-72 rounded-full bg-primary/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-0 size-72 rounded-full bg-info/10 blur-3xl" />
 
-        <CardContent className="relative max-w-3xl space-y-5 p-8 sm:p-12">
+        <CardContent className="relative mx-auto flex max-w-3xl flex-col items-center space-y-5 p-8 text-center sm:p-12">
           <Badge variant="secondary">
             <CpuGlassIcon className="size-3.5" />
             Open-Source Self-Hostable • 100% TypeScript • Zero Motoko Required
           </Badge>
 
-          <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
+          <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-5xl">
             Paste a GitHub Repo.{" "}
-            <span className="text-primary">Deploy 100% On-Chain.</span>
+            <span className="whitespace-nowrap text-primary">
+              Deploy 100% On-Chain.
+            </span>
           </h1>
 
-          <p className="text-base text-muted-foreground sm:text-lg">
+          <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
             Auto-detect Next.js, Vite, Astro, CRA, or Static HTML. Encrypt your{" "}
             <code className="rounded bg-muted px-1.5 py-0.5 text-sm">.env</code>{" "}
             vault, watch live build logs, pay exact cycles via ICP QR code, and
@@ -162,7 +164,7 @@ export default function HomePage() {
 
           <form
             onSubmit={handleQuickStart}
-            className="flex flex-col gap-3 pt-2 sm:flex-row"
+            className="flex w-full max-w-xl flex-col gap-3 pt-2 sm:flex-row"
           >
             <div className="relative flex-1">
               <GitBranchGlassIcon className="pointer-events-none absolute left-3.5 top-3 size-4 text-muted-foreground" />
@@ -180,7 +182,7 @@ export default function HomePage() {
             </Button>
           </form>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-4">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-4">
             {WORKFLOW_STEPS.map((step) => (
               <HoverCard key={step.label}>
                 <HoverCardTrigger
