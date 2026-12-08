@@ -2,7 +2,7 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/jetbrains-mono";
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { Footer } from "@/components/footer";
 import { GuidedTourProvider } from "@/components/guided-tour";
 import { Navbar } from "@/components/navbar";
@@ -111,7 +111,7 @@ export default function RootLayout({
               {children}
             </main>
             <Footer />
-            <Toaster richColors position="bottom-right" />
+            <Toaster />
           </GuidedTourProvider>
         </ThemeProvider>
       </body>

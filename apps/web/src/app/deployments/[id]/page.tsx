@@ -18,7 +18,7 @@ import {
   WalletBalanceGlassIcon,
   XGlassIcon,
 } from "@thesvg/ui-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import {
   AlertDialog,
   AlertDialogAction,

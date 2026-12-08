@@ -20,7 +20,7 @@ import {
   ShieldAlertGlassIcon,
   TrashGlassIcon,
 } from "@thesvg/ui-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import {
   parseEnvText,
   scanEnvVariables,
