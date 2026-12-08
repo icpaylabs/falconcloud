@@ -1563,6 +1563,28 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (method === "GET" && pathname === "/cycles/balance") {
+      try {
+        const balRes = await runProcess(
+          "icp",
+          ["cycles", "balance", "-n", "https://icp-api.io", "-k", "mainnet"],
+          { cwd: WORK_DIR }
+        );
+        const match = balRes.stdout.match(/Balance:\s*([0-9_]+)\s*cycles/i);
+        const rawCycles = match ? match[1].replace(/_/g, "") : "0";
+        const tCycles = (Number(rawCycles) / 1_000_000_000_000).toFixed(2);
+        sendJson(res, 200, { ok: true, cyclesBalance: rawCycles, tCycles });
+      } catch (err) {
+        sendJson(res, 200, {
+          ok: false,
+          cyclesBalance: "0",
+          tCycles: null,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+      return;
+    }
+
     if (method === "POST" && pathname === "/github/repos") {
       const body = await readJsonBody<{ githubToken?: string }>(req);
       const result = await handleGithubRepos(body);

@@ -52,6 +52,27 @@ export async function GET(
 
     const op = getOperatorSettings();
 
+    let operatorCyclesTc: string | null = null;
+    if (deployment.status === "awaiting_payment") {
+      try {
+        const balRes = await fetch(
+          `${op.runner_url.replace(/\/$/, "")}/cycles/balance`,
+          { signal: AbortSignal.timeout(2500) }
+        );
+        if (balRes.ok) {
+          const balJson = (await balRes.json()) as {
+            ok?: boolean;
+            tCycles?: string | null;
+          };
+          if (balJson.ok && balJson.tCycles) {
+            operatorCyclesTc = balJson.tCycles;
+          }
+        }
+      } catch {
+        operatorCyclesTc = null;
+      }
+    }
+
     const enrichedPayment = paymentIntent
       ? {
           ...paymentIntent,
@@ -70,6 +91,7 @@ export async function GET(
       project,
       paymentIntent: enrichedPayment,
       canister,
+      operatorCyclesTc,
       allowTestPayment:
         process.env.FALCONCLOUD_ALLOW_TEST_PAYMENT === "true" ||
         process.env.NODE_ENV !== "production",

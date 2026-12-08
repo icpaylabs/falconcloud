@@ -14,7 +14,7 @@ type QrCodeProps = {
 
 export function QrCode({
   value,
-  logo = "/images/logo/icp/icp.webp",
+  logo = "/images/logo/icp/icp.svg",
   className,
   dotStyle = "circle",
 }: QrCodeProps) {

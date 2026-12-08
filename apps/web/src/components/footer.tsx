@@ -49,7 +49,7 @@ export function Footer() {
                   }
                 >
                   <Image
-                    src="/images/logo/icp/icp.webp"
+                    src="/images/logo/icp/icp.svg"
                     alt="Internet Computer"
                     width={14}
                     height={14}

@@ -141,6 +141,7 @@ export default function DeploymentDetailPage() {
     null
   );
   const [canister, setCanister] = useState<CanisterDetail | null>(null);
+  const [operatorCyclesTc, setOperatorCyclesTc] = useState<string | null>(null);
 
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [phaseFilter, setPhaseFilter] = useState<string>("all");
@@ -164,6 +165,7 @@ export default function DeploymentDetailPage() {
         project?: ProjectDetail;
         paymentIntent?: PaymentIntentDetail | null;
         canister?: CanisterDetail | null;
+        operatorCyclesTc?: string | null;
         allowTestPayment?: boolean;
       };
       if (data.ok && data.deployment) {
@@ -171,6 +173,9 @@ export default function DeploymentDetailPage() {
         if (data.project) setProject(data.project);
         setPaymentIntent(data.paymentIntent ?? null);
         setCanister(data.canister ?? null);
+        if (data.operatorCyclesTc !== undefined) {
+          setOperatorCyclesTc(data.operatorCyclesTc);
+        }
       }
     } catch {
       // ignore transient poll errors
@@ -326,9 +331,9 @@ export default function DeploymentDetailPage() {
   const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
   const ss = String(remainingSec % 60).padStart(2, "0");
 
-  const isCancellable = Boolean(
+  const isBuildingCancellable = Boolean(
     deployment &&
-      ["queued", "cloning", "installing", "building", "awaiting_payment"].includes(
+      ["queued", "cloning", "installing", "building"].includes(
         deployment.status
       )
   );
@@ -374,7 +379,7 @@ export default function DeploymentDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isCancellable ? (
+          {isBuildingCancellable ? (
             <Button
               variant="outline"
               size="sm"
@@ -639,35 +644,64 @@ export default function DeploymentDetailPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <Button
-                  
                   onClick={() => void verifyPayment()}
-                  disabled={verifying}
-                >
-                  {verifying ? (
-                    <LoaderCircleGlassIcon className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ShieldCheckGlassIcon className="h-4 w-4" />
-                  )}
-                  I&apos;ve Paid — Verify &amp; Deploy
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    void verifyPayment({ useOperatorCycles: true })
-                  }
                   disabled={verifying || cancelling}
                 >
-                  <GlobeGlassIcon className="h-4 w-4 text-success" />
-                  Deploy to Mainnet (.icp0.io) Using Operator Balance
+                  {verifying ? (
+                    <>
+                      <Spinner data-icon="inline-start" />
+                      Verifying...
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheckGlassIcon className="h-4 w-4" />
+                      Verify Payment
+                    </>
+                  )}
                 </Button>
 
+                <HoverCard>
+                  <HoverCardTrigger
+                    render={
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          void verifyPayment({ useOperatorCycles: true })
+                        }
+                        disabled={verifying || cancelling}
+                      />
+                    }
+                  >
+                    <GlobeGlassIcon className="h-4 w-4 text-success" />
+                    <span>Operator Deploy</span>
+                    {operatorCyclesTc ? (
+                      <Badge
+                        variant="outline"
+                        className="ml-0.5 h-5 px-1.5 font-mono text-[10px] text-success"
+                      >
+                        {operatorCyclesTc} TC
+                      </Badge>
+                    ) : null}
+                  </HoverCardTrigger>
+                  <HoverCardContent className="w-72 text-xs">
+                    <p className="font-semibold text-foreground">
+                      Deploy Using Operator Cycles Balance
+                    </p>
+                    <p className="mt-1 leading-relaxed text-muted-foreground">
+                      Skips waiting for external ICP transfer and deploys
+                      directly to <code className="font-mono">.icp0.io</code>{" "}
+                      using your configured <code className="font-mono">icp-cli</code>{" "}
+                      operator Cycles Ledger balance
+                      {operatorCyclesTc ? ` (${operatorCyclesTc} TC available)` : ""}.
+                    </p>
+                  </HoverCardContent>
+                </HoverCard>
+
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-muted-foreground hover:text-destructive"
+                  variant="outline"
+                  className="text-destructive hover:text-destructive"
                   disabled={cancelling}
                   onClick={() => setConfirmCancelOpen(true)}
                 >
@@ -679,7 +713,7 @@ export default function DeploymentDetailPage() {
                   ) : (
                     <>
                       <XGlassIcon className="h-4 w-4" />
-                      Cancel Deploy
+                      Cancel
                     </>
                   )}
                 </Button>
