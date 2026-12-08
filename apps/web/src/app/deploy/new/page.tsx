@@ -356,6 +356,7 @@ function NewDeployForm() {
       <GitHubConnectPicker
         mode="select"
         compact
+        defaultCollapsed
         selectedRepoUrl={repoUrl}
         returnTo="/deploy/new"
         onSelectRepo={(repo: GitHubRepoItem) => {

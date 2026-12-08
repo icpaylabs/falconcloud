@@ -180,12 +180,12 @@ export default function HomePage() {
             </Button>
           </form>
 
-          <div className="grid grid-cols-2 gap-3 pt-4 sm:grid-cols-4">
+          <div className="flex flex-wrap items-center gap-2.5 pt-4">
             {WORKFLOW_STEPS.map((step) => (
               <HoverCard key={step.label}>
                 <HoverCardTrigger
                   render={
-                    <div className="flex cursor-help items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-muted/70" />
+                    <div className="inline-flex cursor-help items-center gap-2 whitespace-nowrap rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-muted/70" />
                   }
                 >
                   <step.icon className="size-3.5 shrink-0 text-primary" />

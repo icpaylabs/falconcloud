@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRightGlassIcon,
+  ChevronDownGlassIcon,
   ExternalLinkGlassIcon,
   EyeGlassIcon,
   EyeOffGlassIcon,
@@ -52,6 +53,7 @@ interface GitHubConnectPickerProps {
   returnTo?: string;
   onSelectRepo?: (repo: GitHubRepoItem) => void;
   compact?: boolean;
+  defaultCollapsed?: boolean;
 }
 
 export function GitHubConnectPicker({
@@ -60,8 +62,10 @@ export function GitHubConnectPicker({
   returnTo = "/deploy/new",
   onSelectRepo,
   compact = false,
+  defaultCollapsed = false,
 }: GitHubConnectPickerProps) {
   const router = useRouter();
+  const [expanded, setExpanded] = useState(!defaultCollapsed);
   const [loading, setLoading] = useState(true);
   const [connected, setConnected] = useState(false);
   const [source, setSource] = useState<string>("none");
@@ -197,6 +201,7 @@ export function GitHubConnectPicker({
   const handlePick = (repo: GitHubRepoItem) => {
     if (mode === "select" && onSelectRepo) {
       onSelectRepo(repo);
+      if (defaultCollapsed) setExpanded(false);
       return;
     }
     const params = new URLSearchParams({
@@ -207,8 +212,8 @@ export function GitHubConnectPicker({
   };
 
   return (
-    <Card className={compact ? "border-border/80 bg-muted/20" : undefined}>
-      <CardHeader className={compact ? "pb-3 pt-4" : "pb-3"}>
+    <Card className={compact ? "border-border/80 bg-muted/20 py-0" : undefined}>
+      <CardHeader className={compact ? "py-3.5" : "pb-3"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {user?.avatarUrl ? (
@@ -249,38 +254,54 @@ export function GitHubConnectPicker({
               <>
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  disabled={loading || busy}
-                  onClick={() => void loadConnection()}
-                >
-                  <RefreshCwGlassIcon
-                    className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-                  />
-                  Refresh
-                </Button>
-                <Button
-                  type="button"
                   variant="outline"
                   size="sm"
                   className="h-7 px-2.5 text-xs"
-                  onClick={() => setShowTokenForm((v) => !v)}
+                  onClick={() => setExpanded((v) => !v)}
                 >
-                  <KeyGlassIcon className="size-3" />
-                  {showTokenForm ? "Close" : "Switch Account"}
+                  <span>{expanded ? "Hide Repos" : "Browse Repos"}</span>
+                  <ChevronDownGlassIcon
+                    className={`size-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
+                  />
                 </Button>
-                {source === "saved_token" ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
-                    disabled={busy}
-                    onClick={() => void handleDisconnect()}
-                  >
-                    Disconnect
-                  </Button>
+                {expanded ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      disabled={loading || busy}
+                      onClick={() => void loadConnection()}
+                    >
+                      <RefreshCwGlassIcon
+                        className={`size-3.5 ${loading ? "animate-spin" : ""}`}
+                      />
+                      Refresh
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() => setShowTokenForm((v) => !v)}
+                    >
+                      <KeyGlassIcon className="size-3" />
+                      {showTokenForm ? "Close" : "Switch Account"}
+                    </Button>
+                    {source === "saved_token" ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                        disabled={busy}
+                        onClick={() => void handleDisconnect()}
+                      >
+                        Disconnect
+                      </Button>
+                    ) : null}
+                  </>
                 ) : null}
               </>
             ) : (
@@ -313,7 +334,8 @@ export function GitHubConnectPicker({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3">
+      {expanded ? (
+        <CardContent className="space-y-3 pb-4">
         {showTokenForm || (!connected && !loading) ? (
           <div className="rounded-lg border border-border bg-background/60 p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -473,7 +495,8 @@ export function GitHubConnectPicker({
             )}
           </>
         ) : null}
-      </CardContent>
+        </CardContent>
+      ) : null}
     </Card>
   );
 }
