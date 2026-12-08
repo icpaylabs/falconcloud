@@ -174,6 +174,7 @@ function ProjectDetailContent() {
   const [revealEnv, setRevealEnv] = useState(false);
   const [newDomain, setNewDomain] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activeAction, setActiveAction] = useState<string | null>(null);
   const [canisterRuntime, setCanisterRuntime] = useState<
     Record<string, { status: string; memorySize: string | null }>
   >({});
@@ -274,6 +275,7 @@ function ProjectDetailContent() {
 
   const handleRollback = async (deploymentId: string) => {
     setBusy(true);
+    setActiveAction(`rollback:${deploymentId}`);
     try {
       const res = await fetch(`/api/deployments/${deploymentId}/rollback`, {
         method: "POST",
@@ -292,6 +294,7 @@ function ProjectDetailContent() {
       toast.error(err instanceof Error ? err.message : "Rollback failed");
     } finally {
       setBusy(false);
+      setActiveAction(null);
     }
   };
 
@@ -355,6 +358,7 @@ function ProjectDetailContent() {
     action: "sync_well_known" | "check_dns" | "validate" | "register" | "status"
   ) => {
     setBusy(true);
+    setActiveAction(`domain:${domainId}:${action}`);
     try {
       const res = await fetch(`/api/projects/${projectId}/domains`, {
         method: "PATCH",
@@ -415,6 +419,7 @@ function ProjectDetailContent() {
       toast.error(err instanceof Error ? err.message : `Domain ${action} failed`);
     } finally {
       setBusy(false);
+      setActiveAction(null);
     }
   };
 
@@ -471,6 +476,7 @@ function ProjectDetailContent() {
     action: "status" | "stop" | "start" | "topup" | "delete"
   ) => {
     setBusy(true);
+    setActiveAction(`canister:${canisterId}:${action}`);
     try {
       const res = await fetch(`/api/projects/${projectId}/canister`, {
         method: "POST",
@@ -521,6 +527,7 @@ function ProjectDetailContent() {
       toast.error(err instanceof Error ? err.message : "Canister action failed");
     } finally {
       setBusy(false);
+      setActiveAction(null);
     }
   };
 
@@ -608,16 +615,19 @@ function ProjectDetailContent() {
       </div>
 
       <Tabs value={tab} onValueChange={handleTabChange}>
-        <TabsList>
+        <TabsList
+          variant="line"
+          className="w-full justify-start border-b border-border/60 rounded-none"
+        >
           <TabsTrigger value="deployments">
             Deployments ({deployments.length})
           </TabsTrigger>
           <TabsTrigger value="env">.env Vault ({envVars.length})</TabsTrigger>
           <TabsTrigger value="domains">
-            Custom Domains ({domains.length})
+            Domains ({domains.length})
           </TabsTrigger>
-          <TabsTrigger value="canister">Canister &amp; Cycles</TabsTrigger>
-          <TabsTrigger value="settings">Settings &amp; Danger</TabsTrigger>
+          <TabsTrigger value="canister">Canister</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
 
         <TabsContent value="deployments">
@@ -668,10 +678,22 @@ function ProjectDetailContent() {
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => void handleRollback(dep.id)}
+                          onClick={() =>
+                            setConfirmModal({
+                              title: "Rollback to this Deployment?",
+                              description: `Redeploy manifest ${dep.manifestHash?.slice(0, 12) ?? dep.id} to your live ICP Asset Canister.`,
+                              confirmLabel: "Confirm Rollback",
+                              destructive: false,
+                              onConfirm: () => handleRollback(dep.id),
+                            })
+                          }
                           disabled={busy}
                         >
-                          <RotateCcwGlassIcon className="size-3.5" />
+                          {activeAction === `rollback:${dep.id}` ? (
+                            <Spinner data-icon="inline-start" />
+                          ) : (
+                            <RotateCcwGlassIcon className="size-3.5" />
+                          )}
                           Rollback
                         </Button>
                       ) : null}
@@ -1046,6 +1068,9 @@ function ProjectDetailContent() {
                                 void handleDomainAction(d.id, "sync_well_known")
                               }
                             >
+                              {activeAction === `domain:${d.id}:sync_well_known` ? (
+                                <Spinner data-icon="inline-start" />
+                              ) : null}
                               1. Sync .well-known
                             </Button>
                             <Button
@@ -1054,6 +1079,9 @@ function ProjectDetailContent() {
                               disabled={busy}
                               onClick={() => void handleDomainAction(d.id, "check_dns")}
                             >
+                              {activeAction === `domain:${d.id}:check_dns` ? (
+                                <Spinner data-icon="inline-start" />
+                              ) : null}
                               2. Check DNS
                             </Button>
                             <Button
@@ -1062,14 +1090,31 @@ function ProjectDetailContent() {
                               disabled={busy}
                               onClick={() => void handleDomainAction(d.id, "validate")}
                             >
+                              {activeAction === `domain:${d.id}:validate` ? (
+                                <Spinner data-icon="inline-start" />
+                              ) : null}
                               3. Validate Gateway
                             </Button>
                             <Button
                               size="sm"
                               disabled={busy}
-                              onClick={() => void handleDomainAction(d.id, "register")}
+                              onClick={() =>
+                                setConfirmModal({
+                                  title: `Issue SSL for ${d.hostname}?`,
+                                  description:
+                                    "Submits an ACME TLS certificate request to the IC Boundary Node. Ensure DNS records and /.well-known/ic-domains are verified first.",
+                                  confirmLabel: "Issue SSL",
+                                  destructive: false,
+                                  onConfirm: () =>
+                                    handleDomainAction(d.id, "register"),
+                                })
+                              }
                             >
-                              <CircleCheckGlassIcon className="size-3.5" />
+                              {activeAction === `domain:${d.id}:register` ? (
+                                <Spinner data-icon="inline-start" />
+                              ) : (
+                                <CircleCheckGlassIcon className="size-3.5" />
+                              )}
                               4. Issue SSL
                             </Button>
                             <Button
@@ -1078,7 +1123,11 @@ function ProjectDetailContent() {
                               disabled={busy}
                               onClick={() => void handleDomainAction(d.id, "status")}
                             >
-                              <RefreshCwGlassIcon className="size-3.5" />
+                              {activeAction === `domain:${d.id}:status` ? (
+                                <Spinner data-icon="inline-start" />
+                              ) : (
+                                <RefreshCwGlassIcon className="size-3.5" />
+                              )}
                               Refresh Status
                             </Button>
                           </div>
@@ -1253,10 +1302,22 @@ function ProjectDetailContent() {
                             size="sm"
                             disabled={busy}
                             onClick={() =>
-                              void handleCanisterAction(c.canisterId, "start")
+                              setConfirmModal({
+                                title: `Resume Canister ${c.canisterId}?`,
+                                description:
+                                  "Starts the ICP Asset Canister so it resumes serving live HTTPS traffic.",
+                                confirmLabel: "Resume Canister",
+                                destructive: false,
+                                onConfirm: () =>
+                                  handleCanisterAction(c.canisterId, "start"),
+                              })
                             }
                           >
-                            <PlayGlassIcon className="size-3.5" />
+                            {activeAction === `canister:${c.canisterId}:start` ? (
+                              <Spinner data-icon="inline-start" />
+                            ) : (
+                              <PlayGlassIcon className="size-3.5" />
+                            )}
                             Resume Canister
                           </Button>
 
