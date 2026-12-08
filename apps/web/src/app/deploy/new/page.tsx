@@ -109,7 +109,7 @@ function NewDeployForm() {
   );
 
   const runDetect = useCallback(
-    async (targetRepo?: string, targetRootDir?: string) => {
+    async (targetRepo?: string, targetRootDir?: string, targetBranch?: string) => {
       const url = (targetRepo ?? repoUrl).trim();
       if (!url) {
         toast.error("Please paste a GitHub repository URL first");
@@ -117,12 +117,19 @@ function NewDeployForm() {
       }
       setDetecting(true);
       try {
+        const effectiveBranch =
+          targetBranch !== undefined
+            ? targetBranch.trim()
+            : targetRepo
+              ? ""
+              : branch.trim();
         const res = await fetch("/api/detect", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(25000),
           body: JSON.stringify({
             repoUrl: url,
-            branch: branch.trim() || "main",
+            branch: effectiveBranch || undefined,
             rootDir: (targetRootDir ?? rootDir).trim() || ".",
             githubToken: githubToken.trim() || undefined,
           }),
@@ -189,6 +196,7 @@ function NewDeployForm() {
         const res = await fetch("/api/github/inspect", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(10000),
           body: JSON.stringify({
             repoUrl: cleaned,
             branch: targetBranch?.trim() || undefined,
@@ -237,11 +245,11 @@ function NewDeployForm() {
 
     let pendingRepo = searchParams.get("repo");
     let pendingAuto = searchParams.get("autoDetect") === "1";
+    let pendingFromSession = false;
     if (!pendingRepo) {
       try {
         const rawPending = window.sessionStorage.getItem("falconcloud-pending-deploy");
         if (rawPending) {
-          window.sessionStorage.removeItem("falconcloud-pending-deploy");
           const parsed = JSON.parse(rawPending) as {
             repo?: string;
             autoDetect?: boolean;
@@ -249,6 +257,7 @@ function NewDeployForm() {
           if (parsed.repo) {
             pendingRepo = parsed.repo;
             pendingAuto = Boolean(parsed.autoDetect);
+            pendingFromSession = true;
           }
         }
       } catch {
@@ -258,6 +267,11 @@ function NewDeployForm() {
 
     if (pendingRepo) {
       setRepoUrl(pendingRepo);
+      if (pendingFromSession) {
+        setTimeout(() => {
+          window.sessionStorage.removeItem("falconcloud-pending-deploy");
+        }, 0);
+      }
       if (pendingAuto) {
         skipNextInspectRef.current = true;
         lastInspectedKeyRef.current = `${pendingRepo.trim()}||${(savedTok ?? "").trim()}`;

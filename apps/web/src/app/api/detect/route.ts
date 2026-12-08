@@ -23,9 +23,10 @@ export async function POST(req: Request) {
     const response = await fetch(`${runnerUrl}/detect`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(25000),
       body: JSON.stringify({
         repoUrl: body.repoUrl.trim(),
-        branch: body.branch?.trim() || "main",
+        branch: body.branch?.trim() || undefined,
         rootDir: body.rootDir?.trim() || ".",
         githubToken: body.githubToken?.trim() || getStoredGithubToken(),
       }),
