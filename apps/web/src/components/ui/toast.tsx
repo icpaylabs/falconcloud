@@ -66,7 +66,7 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        "group/toast pointer-events-auto absolute bottom-0 z-[calc(1000-var(--toast-index))] w-auto min-w-[220px] max-w-[calc(100vw-2rem)] sm:max-w-md origin-bottom rounded-2xl border border-border/80 bg-card/95 text-card-foreground shadow-xl shadow-black/25 backdrop-blur-md will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "group/toast pointer-events-auto absolute bottom-0 z-[calc(1000-var(--toast-index))] w-auto min-w-[220px] max-w-[calc(100vw-2rem)] sm:max-w-md origin-bottom rounded-full border border-border/80 bg-card/95 text-card-foreground shadow-xl shadow-black/25 backdrop-blur-md will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
         "[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(-1*var(--toast-offset-y)-calc(var(--toast-index)*var(--gap))+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.08)))]",
         "h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--peek))))_scale(var(--scale))] [transition:transform_400ms_cubic-bezier(0.16,1,0.3,1),opacity_400ms,height_150ms]",
         "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
@@ -245,7 +245,7 @@ function ToastList() {
 
 function Toaster({
   children,
-  toastManager = toast,
+  toastManager = baseToast,
   ...props
 }: ToastPrimitive.Provider.Props) {
   return (

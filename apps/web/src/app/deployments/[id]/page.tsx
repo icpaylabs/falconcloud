@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CopyIconIndicator } from "@/components/ui/copy-button";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Card,
@@ -150,6 +151,7 @@ export default function DeploymentDetailPage() {
   const [redeploying, setRedeploying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [copiedLogs, setCopiedLogs] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number>(1800);
 
   const logEndRef = useRef<HTMLDivElement | null>(null);
@@ -291,9 +293,17 @@ export default function DeploymentDetailPage() {
     return () => clearInterval(poll);
   }, [deployment?.status, verifyPayment]);
 
-  const copyText = (text: string, label: string) => {
-    void navigator.clipboard.writeText(text);
-    toast.success(`Copied ${label}`);
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`Successfully copied ${label}`);
+      if (label === "Logs") {
+        setCopiedLogs(true);
+        setTimeout(() => setCopiedLogs(false), 2000);
+      }
+    } catch {
+      toast.error(`Failed to copy ${label}`);
+    }
   };
 
   const handleRedeploy = async () => {
@@ -863,7 +873,7 @@ export default function DeploymentDetailPage() {
                 variant="outline"
                 size="sm"
                 onClick={() =>
-                  copyText(
+                  void copyText(
                     logs
                       .map((l) => `[${l.phase}] ${l.message}`)
                       .join("\n"),
@@ -871,8 +881,8 @@ export default function DeploymentDetailPage() {
                   )
                 }
               >
-                <CopyGlassIcon className="h-3.5 w-3.5" />
-                Copy
+                <CopyIconIndicator copied={copiedLogs} iconClassName="size-3.5" />
+                {copiedLogs ? "Copied" : "Copy"}
               </Button>
             </div>
           </div>
