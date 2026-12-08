@@ -140,10 +140,13 @@ export default function HomePage() {
   ).length;
 
   return (
-    <div className="space-y-10">
-      <Card className="relative overflow-hidden py-0 bg-card bg-[radial-gradient(ellipse_at_top_right,color-mix(in_oklch,var(--primary)_12%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_left,color-mix(in_oklch,var(--info)_8%,transparent),transparent_55%)]">
-
-        <CardContent className="relative mx-auto flex max-w-3xl flex-col items-center space-y-5 p-8 text-center sm:p-12">
+    <div className="space-y-12">
+      <section className="relative py-8 sm:py-14">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 -top-12 bottom-0 -z-10 bg-[radial-gradient(ellipse_65%_55%_at_50%_20%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent_70%)]"
+        />
+        <div className="mx-auto flex max-w-3xl flex-col items-center space-y-5 text-center">
           <Badge variant="secondary">
             <CpuGlassIcon className="size-3.5" />
             Open-Source Self-Hostable • 100% TypeScript • Zero Motoko Required
@@ -215,8 +218,8 @@ export default function HomePage() {
               </HoverCard>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
         <Card>
