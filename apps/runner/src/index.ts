@@ -1421,6 +1421,7 @@ async function executeBuildJob(input: BuildJobInput): Promise<void> {
         errorSummary: message,
       }
     );
+  } finally {
     fs.rmSync(jobDir, { recursive: true, force: true });
   }
 }
