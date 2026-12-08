@@ -324,6 +324,31 @@ function stripAnsi(text: string): string {
   return text.replace(/\u001b\[[0-9;]*m/g, "");
 }
 
+const logBatchMap = new Map<
+  string,
+  {
+    callbackBaseUrl: string;
+    events: Array<{ phase: string; level: string; message: string; status?: string }>;
+    timer: ReturnType<typeof setTimeout> | null;
+  }
+>();
+
+async function flushLogBatch(deploymentId: string): Promise<void> {
+  const entry = logBatchMap.get(deploymentId);
+  if (!entry) return;
+  if (entry.timer) {
+    clearTimeout(entry.timer);
+    entry.timer = null;
+  }
+  if (entry.events.length === 0) return;
+  const events = entry.events.splice(0, entry.events.length);
+  await emitCallback(
+    entry.callbackBaseUrl,
+    `/api/deployments/${deploymentId}/runner-events`,
+    { events }
+  );
+}
+
 async function sendLog(
   callbackBaseUrl: string,
   deploymentId: string,
@@ -341,16 +366,28 @@ async function sendLog(
     timestamp: Date.now(),
   };
   logBus.emit(`log:${deploymentId}`, evt);
-  await emitCallback(
-    callbackBaseUrl,
-    `/api/deployments/${deploymentId}/runner-events`,
-    {
-      phase,
-      level,
-      message: cleanMessage,
-      status,
+
+  let entry = logBatchMap.get(deploymentId);
+  if (!entry) {
+    entry = { callbackBaseUrl, events: [], timer: null };
+    logBatchMap.set(deploymentId, entry);
+  }
+  entry.callbackBaseUrl = callbackBaseUrl;
+  entry.events.push({ phase, level, message: cleanMessage, status });
+
+  if (status || entry.events.length >= 25) {
+    await flushLogBatch(deploymentId);
+    if (status === "failed" || status === "cancelled" || status === "live") {
+      logBatchMap.delete(deploymentId);
     }
-  );
+    return;
+  }
+
+  if (!entry.timer) {
+    entry.timer = setTimeout(() => {
+      void flushLogBatch(deploymentId);
+    }, 300);
+  }
 }
 
 async function cloneRepository(
@@ -1387,6 +1424,7 @@ async function executeBuildJob(input: BuildJobInput): Promise<void> {
     // Clean up raw source repo right away; keep artifact until on-chain upload completes
     fs.rmSync(repoDir, { recursive: true, force: true });
 
+    await flushLogBatch(deploymentId);
     await emitCallback(
       callbackBaseUrl,
       `/api/deployments/${deploymentId}/build-ready`,

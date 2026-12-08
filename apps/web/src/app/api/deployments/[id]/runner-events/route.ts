@@ -19,6 +19,13 @@ export async function POST(
       message?: string;
       status?: DeploymentStatus;
       errorSummary?: string;
+      events?: Array<{
+        phase?: string;
+        level?: string;
+        message?: string;
+        status?: DeploymentStatus;
+        errorSummary?: string;
+      }>;
     };
 
     const { db } = getDb();
@@ -35,20 +42,31 @@ export async function POST(
       );
     }
 
-    if (body.message) {
-      appendDeploymentLog({
-        deploymentId: id,
-        phase: body.phase ?? existing.status,
-        level: body.level ?? "info",
-        message: body.message,
-      });
+    const items = Array.isArray(body.events) && body.events.length > 0
+      ? body.events
+      : [body];
+
+    let latestStatus: DeploymentStatus | undefined;
+    let latestError: string | undefined;
+
+    for (const item of items) {
+      if (item.message) {
+        appendDeploymentLog({
+          deploymentId: id,
+          phase: item.phase ?? existing.status,
+          level: item.level ?? "info",
+          message: item.message,
+        });
+      }
+      if (item.status) latestStatus = item.status;
+      if (item.errorSummary) latestError = item.errorSummary;
     }
 
-    if (body.status || body.errorSummary) {
+    if (latestStatus || latestError) {
       const updates: Partial<typeof deployments.$inferInsert> = {};
-      if (body.status) updates.status = body.status;
-      if (body.errorSummary) updates.errorSummary = body.errorSummary;
-      if (body.status === "failed" || body.status === "cancelled") {
+      if (latestStatus) updates.status = latestStatus;
+      if (latestError) updates.errorSummary = latestError;
+      if (latestStatus === "failed" || latestStatus === "cancelled") {
         updates.completedAt = new Date();
         updates.durationMs = Date.now() - existing.createdAt.getTime();
       }
