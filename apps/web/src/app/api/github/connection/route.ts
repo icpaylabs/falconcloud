@@ -40,21 +40,36 @@ async function fetchRunnerRepos(githubToken?: string) {
   };
 }
 
-export async function GET() {
+let cachedConn: {
+  payload: Record<string, unknown>;
+  expiresAt: number;
+} | null = null;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+export async function GET(req: Request) {
   try {
+    const url = new URL(req.url);
+    const forceRefresh = url.searchParams.get("refresh") === "1";
+
+    if (!forceRefresh && cachedConn && Date.now() < cachedConn.expiresAt) {
+      return NextResponse.json(cachedConn.payload);
+    }
+
     const stored = getStoredGithubToken();
     const oauthConfigured = Boolean(
       process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
     );
     const data = await fetchRunnerRepos(stored);
-    return NextResponse.json({
+    const payload = {
       ok: true,
       connected: Boolean(data.connected),
       source: stored ? "saved_token" : (data.source ?? "none"),
       oauthConfigured,
       user: data.user ?? null,
       repos: data.repos ?? [],
-    });
+    };
+    cachedConn = { payload, expiresAt: Date.now() + CACHE_TTL_MS };
+    return NextResponse.json(payload);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json(
@@ -95,6 +110,7 @@ export async function POST(req: Request) {
         );
       }
       saveStoredGithubToken(token);
+      cachedConn = null;
       return NextResponse.json({
         ok: true,
         connected: true,
@@ -132,6 +148,7 @@ export async function POST(req: Request) {
 export async function DELETE() {
   try {
     clearStoredGithubToken();
+    cachedConn = null;
     return NextResponse.json({ ok: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

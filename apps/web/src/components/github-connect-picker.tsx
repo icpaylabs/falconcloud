@@ -80,32 +80,86 @@ export function GitHubConnectPicker({
   const [showTokenText, setShowTokenText] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const loadConnection = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/github/connection");
-      const data = (await res.json()) as {
-        ok: boolean;
-        connected: boolean;
-        source?: string;
-        oauthConfigured?: boolean;
-        user?: GitHubUser | null;
-        repos?: GitHubRepoItem[];
-      };
+  const GH_CACHE_KEY = "falconcloud-gh-repos-cache";
+
+  const applyConnectionPayload = useCallback(
+    (data: {
+      connected?: boolean;
+      source?: string;
+      oauthConfigured?: boolean;
+      user?: GitHubUser | null;
+      repos?: GitHubRepoItem[];
+    }) => {
       setConnected(Boolean(data.connected));
       setSource(data.source ?? "none");
       setOauthConfigured(Boolean(data.oauthConfigured));
       setUser(data.user ?? null);
       setRepos(data.repos ?? []);
-    } catch {
-      setConnected(false);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
+
+  const loadConnection = useCallback(
+    async (forceRefresh = false) => {
+      if (!forceRefresh) {
+        try {
+          const cachedRaw = window.localStorage.getItem(GH_CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw) as {
+              connected?: boolean;
+              source?: string;
+              oauthConfigured?: boolean;
+              user?: GitHubUser | null;
+              repos?: GitHubRepoItem[];
+            };
+            if (cached.connected && Array.isArray(cached.repos)) {
+              applyConnectionPayload(cached);
+              setLoading(false);
+              return;
+            }
+          }
+        } catch {
+          // ignore invalid cache
+        }
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(
+          forceRefresh ? "/api/github/connection?refresh=1" : "/api/github/connection"
+        );
+        const data = (await res.json()) as {
+          ok: boolean;
+          connected: boolean;
+          source?: string;
+          oauthConfigured?: boolean;
+          user?: GitHubUser | null;
+          repos?: GitHubRepoItem[];
+        };
+        applyConnectionPayload(data);
+        try {
+          if (data.connected) {
+            window.localStorage.setItem(GH_CACHE_KEY, JSON.stringify(data));
+          } else {
+            window.localStorage.removeItem(GH_CACHE_KEY);
+          }
+        } catch {
+          // ignore quota errors
+        }
+        if (forceRefresh && data.connected) {
+          toast.success(`Refreshed ${(data.repos ?? []).length} repositories`);
+        }
+      } catch {
+        setConnected(false);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [applyConnectionPayload]
+  );
 
   useEffect(() => {
-    void loadConnection();
+    void loadConnection(false);
   }, [loadConnection]);
 
   const handleSaveToken = async (e: React.FormEvent) => {
@@ -130,10 +184,19 @@ export function GitHubConnectPicker({
       if (!res.ok || !data.ok) {
         throw new Error(data.error ?? "Failed to connect GitHub");
       }
-      setConnected(true);
-      setSource("saved_token");
-      setUser(data.user ?? null);
-      setRepos(data.repos ?? []);
+      const nextPayload = {
+        connected: true,
+        source: "saved_token",
+        oauthConfigured,
+        user: data.user ?? null,
+        repos: data.repos ?? [],
+      };
+      applyConnectionPayload(nextPayload);
+      try {
+        window.localStorage.setItem(GH_CACHE_KEY, JSON.stringify(nextPayload));
+      } catch {
+        // ignore
+      }
       setTokenInput("");
       setShowTokenForm(false);
       toast.success(`Connected GitHub as @${data.user?.login ?? "user"}`);
@@ -161,10 +224,19 @@ export function GitHubConnectPicker({
       if (!res.ok || !data.ok) {
         throw new Error(data.error ?? "gh CLI is not signed in");
       }
-      setConnected(true);
-      setSource("gh_cli");
-      setUser(data.user ?? null);
-      setRepos(data.repos ?? []);
+      const nextPayload = {
+        connected: true,
+        source: "gh_cli",
+        oauthConfigured,
+        user: data.user ?? null,
+        repos: data.repos ?? [],
+      };
+      applyConnectionPayload(nextPayload);
+      try {
+        window.localStorage.setItem(GH_CACHE_KEY, JSON.stringify(nextPayload));
+      } catch {
+        // ignore
+      }
       toast.success(`Authorized via gh CLI (@${data.user?.login ?? "user"})`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "gh CLI not available");
@@ -177,8 +249,9 @@ export function GitHubConnectPicker({
     setBusy(true);
     try {
       await fetch("/api/github/connection", { method: "DELETE" });
+      window.localStorage.removeItem(GH_CACHE_KEY);
       toast.success("Disconnected saved GitHub token");
-      await loadConnection();
+      await loadConnection(true);
     } finally {
       setBusy(false);
     }
@@ -272,7 +345,7 @@ export function GitHubConnectPicker({
                       size="sm"
                       className="h-7 px-2 text-xs"
                       disabled={loading || busy}
-                      onClick={() => void loadConnection()}
+                      onClick={() => void loadConnection(true)}
                     >
                       <RefreshCwGlassIcon
                         className={`size-3.5 ${loading ? "animate-spin" : ""}`}
