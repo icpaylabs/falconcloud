@@ -138,9 +138,7 @@ export default function HomePage() {
 
   return (
     <div className="space-y-10">
-      <Card className="relative overflow-hidden py-0 liquid-glass-strong">
-        <div className="pointer-events-none absolute -top-24 right-0 size-72 rounded-full bg-primary/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-0 size-72 rounded-full bg-info/10 blur-3xl" />
+      <Card className="relative overflow-hidden py-0 bg-card bg-[radial-gradient(ellipse_at_top_right,color-mix(in_oklch,var(--primary)_12%,transparent),transparent_55%),radial-gradient(ellipse_at_bottom_left,color-mix(in_oklch,var(--info)_8%,transparent),transparent_55%)]">
 
         <CardContent className="relative mx-auto flex max-w-3xl flex-col items-center space-y-5 p-8 text-center sm:p-12">
           <Badge variant="secondary">
