@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckGlassIcon,
   ChevronDownGlassIcon,
@@ -46,10 +46,6 @@ import { Label } from "@/components/ui/label";
 import { Spinner, SpinnerBadge } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  GitHubConnectPicker,
-  type GitHubRepoItem,
-} from "@/components/github-connect-picker";
 import { extractRepoName } from "@/lib/utils";
 
 interface EnvRow {
@@ -97,6 +93,8 @@ function NewDeployForm() {
   const [revealEnv, setRevealEnv] = useState(false);
   const [deploying, setDeploying] = useState(false);
   const [draftHydrated, setDraftHydrated] = useState(false);
+  const lastInspectedKeyRef = useRef<string>("");
+  const skipNextInspectRef = useRef<boolean>(false);
 
   const effectiveEnvEntries = useMemo(() => {
     if (envMode === "raw") {
@@ -143,7 +141,11 @@ function NewDeployForm() {
         if (!res.ok || !data.ok || !data.detection) {
           throw new Error(data.error ?? "Stack detection failed");
         }
-        if (data.repoUrl) setRepoUrl(data.repoUrl);
+        if (data.repoUrl) {
+          skipNextInspectRef.current = true;
+          lastInspectedKeyRef.current = `${data.repoUrl.trim()}|${githubToken.trim()}`;
+          setRepoUrl(data.repoUrl);
+        }
         if (data.branch) setBranch(data.branch);
         if (data.rootDir) setRootDir(data.rootDir);
         setDetectedRootDirs(data.detectedRootDirs ?? []);
@@ -172,11 +174,16 @@ function NewDeployForm() {
   );
 
   const inspectGithubRepo = useCallback(
-    async (targetUrl: string, targetBranch?: string) => {
+    async (targetUrl: string, targetBranch?: string, force = false) => {
       const cleaned = targetUrl.trim();
       if (!/^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\/[\w.-]+\/[\w.-]+/i.test(cleaned)) {
         return;
       }
+      const key = `${cleaned}|${targetBranch?.trim() ?? ""}|${githubToken.trim()}`;
+      if (!force && lastInspectedKeyRef.current === key) {
+        return;
+      }
+      lastInspectedKeyRef.current = key;
       setInspectingRepo(true);
       try {
         const res = await fetch("/api/github/inspect", {
@@ -232,6 +239,8 @@ function NewDeployForm() {
     const auto = searchParams.get("autoDetect");
     if (repo) {
       if (auto === "1") {
+        skipNextInspectRef.current = true;
+        lastInspectedKeyRef.current = `${repo.trim()}||${(savedTok ?? "").trim()}`;
         void runDetect(repo);
       }
     } else {
@@ -271,25 +280,28 @@ function NewDeployForm() {
 
   useEffect(() => {
     if (!draftHydrated) return;
-    try {
-      window.localStorage.setItem(
-        "falconcloud-deploy-draft",
-        JSON.stringify({
-          repoUrl,
-          branch,
-          rootDir,
-          projectName,
-          installCmd,
-          buildCmd,
-          outputDir,
-          envMode,
-          rawEnv,
-          envRows,
-        })
-      );
-    } catch {
-      // ignore storage quota errors
-    }
+    const timer = setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          "falconcloud-deploy-draft",
+          JSON.stringify({
+            repoUrl,
+            branch,
+            rootDir,
+            projectName,
+            installCmd,
+            buildCmd,
+            outputDir,
+            envMode,
+            rawEnv,
+            envRows,
+          })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }, 500);
+    return () => clearTimeout(timer);
   }, [
     draftHydrated,
     repoUrl,
@@ -305,13 +317,17 @@ function NewDeployForm() {
   ]);
 
   useEffect(() => {
+    if (skipNextInspectRef.current) {
+      skipNextInspectRef.current = false;
+      return;
+    }
     const trimmed = repoUrl.trim();
     if (!/^https:\/\/(github\.com|gitlab\.com|bitbucket\.org)\/[\w.-]+\/[\w.-]+/i.test(trimmed)) {
       return;
     }
     const timer = setTimeout(() => {
       void inspectGithubRepo(trimmed);
-    }, 400);
+    }, 600);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repoUrl, githubToken]);
@@ -423,23 +439,6 @@ function NewDeployForm() {
       </div>
 
       {/* Step 1: Repository & Stack Detection */}
-      <GitHubConnectPicker
-        mode="select"
-        compact
-        defaultCollapsed
-        selectedRepoUrl={repoUrl}
-        returnTo="/deploy/new"
-        onSelectRepo={(repo: GitHubRepoItem) => {
-          setRepoUrl(repo.htmlUrl);
-          setBranch(repo.defaultBranch || "main");
-          setRootDir(".");
-          setProjectName(repo.name);
-          setRepoIsPrivate(repo.isPrivate);
-          void inspectGithubRepo(repo.htmlUrl, repo.defaultBranch || "main");
-          void runDetect(repo.htmlUrl, ".");
-        }}
-      />
-
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
@@ -517,8 +516,12 @@ function NewDeployForm() {
                   id="branch"
                   type="button"
                   onClick={() => {
-                    setBranchMenuOpen((o) => !o);
+                    const nextOpen = !branchMenuOpen;
+                    setBranchMenuOpen(nextOpen);
                     setRootDirMenuOpen(false);
+                    if (nextOpen && repoBranches.length === 0 && !inspectingRepo) {
+                      void inspectGithubRepo(repoUrl, branch, true);
+                    }
                   }}
                   onBlur={() => {
                     setTimeout(() => setBranchMenuOpen(false), 160);

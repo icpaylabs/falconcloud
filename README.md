@@ -33,7 +33,8 @@ Open **http://localhost:3000**.
 cp .env.example .env
 npm install
 npm run build
-npm run dev
+npm start       # Production server (web + runner)
+# or: npm run dev  # Development mode with hot reload
 ```
 
 - Dashboard & API: **http://localhost:3000**

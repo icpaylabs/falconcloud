@@ -184,15 +184,24 @@ export default function DeploymentDetailPage() {
     }
   }, [deploymentId]);
 
+  const isTerminal =
+    deployment?.status === "live" ||
+    deployment?.status === "failed" ||
+    deployment?.status === "cancelled";
+
   useEffect(() => {
     void fetchDeployment();
+  }, [fetchDeployment]);
+
+  useEffect(() => {
+    if (isTerminal) return;
     const interval = setInterval(() => {
       void fetchDeployment();
     }, 2000);
     return () => clearInterval(interval);
-  }, [fetchDeployment]);
+  }, [fetchDeployment, isTerminal]);
 
-  // SSE live log stream
+  // SSE live log stream (stops once deployment reaches a terminal state)
   useEffect(() => {
     const es = new EventSource(`/api/deployments/${deploymentId}/logs?stream=1`);
     es.addEventListener("log", (event) => {
@@ -209,10 +218,17 @@ export default function DeploymentDetailPage() {
     es.addEventListener("status", () => {
       void fetchDeployment();
     });
+    if (isTerminal) {
+      const closeTimer = setTimeout(() => es.close(), 1500);
+      return () => {
+        clearTimeout(closeTimer);
+        es.close();
+      };
+    }
     return () => {
       es.close();
     };
-  }, [deploymentId, fetchDeployment]);
+  }, [deploymentId, fetchDeployment, isTerminal]);
 
   useEffect(() => {
     if (autoScroll && logEndRef.current) {
