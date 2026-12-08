@@ -1,0 +1,29 @@
+{
+  "name": "falconcloud",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Open-source, self-hostable GitHub-to-On-Chain ICP Deployer with Pay-Per-Deploy ICP QR Checkout",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,runner -c cyan,magenta \"npm run dev --workspace=@falconcloud/web\" \"npm run dev --workspace=@falconcloud/runner\"",
+    "dev:web": "npm run dev --workspace=@falconcloud/web",
+    "dev:runner": "npm run dev --workspace=@falconcloud/runner",
+    "build": "npm run build --workspace=@falconcloud/db && npm run build --workspace=@falconcloud/stack-detector && npm run build --workspace=@falconcloud/icp-deployer && npm run build --workspace=@falconcloud/runner && npm run build --workspace=@falconcloud/web",
+    "typecheck": "npm run typecheck --workspace=@falconcloud/db && npm run typecheck --workspace=@falconcloud/stack-detector && npm run typecheck --workspace=@falconcloud/icp-deployer && npm run typecheck --workspace=@falconcloud/runner && npm run typecheck --workspace=@falconcloud/web",
+    "test": "npm run test --workspace=@falconcloud/stack-detector && npm run test --workspace=@falconcloud/icp-deployer",
+    "db:migrate": "npm run migrate --workspace=@falconcloud/db"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

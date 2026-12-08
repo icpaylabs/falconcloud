@@ -1,0 +1,21 @@
+{
+  "name": "@falconcloud/runner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@falconcloud/icp-deployer": "*",
+    "@falconcloud/stack-detector": "*",
+    "@icp-sdk/core": "^6.1.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10"
+  }
+}

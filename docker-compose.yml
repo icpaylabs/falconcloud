@@ -1,0 +1,46 @@
+services:
+  runner:
+    build:
+      context: .
+      dockerfile: docker/sandbox.Dockerfile
+      target: runner
+    restart: unless-stopped
+    ports:
+      - "4001:4001"
+    environment:
+      - RUNNER_PORT=4001
+      - RUNNER_HOST=0.0.0.0
+      - RUNNER_PUBLIC_URL=${RUNNER_PUBLIC_URL:-http://localhost:4001}
+      - DEFAULT_ASSET_CANISTER_ID=${DEFAULT_ASSET_CANISTER_ID:-}
+      - FALCONCLOUD_LOCAL_PREVIEW=${FALCONCLOUD_LOCAL_PREVIEW:-false}
+    volumes:
+      - falconcloud_runner_work:/tmp/falconcloud-runner
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/sandbox.Dockerfile
+      target: web
+    restart: unless-stopped
+    depends_on:
+      - runner
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DATABASE_URL=/data/falconcloud.db
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-change-me-to-a-32-char-random-secret}
+      - RUNNER_URL=http://runner:4001
+      - WEB_INTERNAL_URL=http://web:3000
+      - IC_HOST=${IC_HOST:-https://icp-api.io}
+      - ICP_LEDGER_CANISTER_ID=${ICP_LEDGER_CANISTER_ID:-ryjl3-tyaaa-aaaaa-aaaba-cai}
+      - OPERATOR_PRINCIPAL=${OPERATOR_PRINCIPAL:-2vxsx-fae}
+      - BASE_DEPLOY_FEE_E8S=${BASE_DEPLOY_FEE_E8S:-25000000}
+      - ICP_PER_TCYCLES_RATE=${ICP_PER_TCYCLES_RATE:-0.20}
+      - FALCONCLOUD_ALLOW_TEST_PAYMENT=${FALCONCLOUD_ALLOW_TEST_PAYMENT:-false}
+    volumes:
+      - falconcloud_data:/data
+
+volumes:
+  falconcloud_data:
+  falconcloud_runner_work:

@@ -1,0 +1,229 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import {
+  CircleCheckGlassIcon,
+  LoaderCircleGlassIcon,
+  SaveGlassIcon,
+  ServerGlassIcon,
+  ShieldGlassIcon,
+} from "@thesvg/ui-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { DEFAULT_OPERATOR_SETTINGS } from "@/lib/constants";
+
+interface SettingsState {
+  runner_url: string;
+  ic_host: string;
+  ledger_canister_id: string;
+  operator_principal: string;
+  icp_per_tcycles_rate: string;
+  base_deploy_fee_e8s: string;
+  encryption_key_status: string;
+}
+
+export default function SettingsPage() {
+  const [form, setForm] = useState<SettingsState>({ ...DEFAULT_OPERATOR_SETTINGS });
+  const [runnerHealthy, setRunnerHealthy] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const res = await fetch("/api/settings");
+      const data = (await res.json()) as {
+        ok: boolean;
+        settings?: SettingsState;
+        runnerHealthy?: boolean;
+      };
+      if (data.ok && data.settings) {
+        setForm(data.settings);
+        setRunnerHealthy(Boolean(data.runnerHealthy));
+      }
+    })();
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error ?? "Failed to update settings");
+      }
+      toast.success("Operator settings saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Operator Settings</h1>
+        <p className="text-sm text-muted-foreground">
+          Configure your self-hosted FalconCloud runner, ICP Ledger connection,
+          and cycles pricing quote parameters.
+        </p>
+      </div>
+
+      <form onSubmit={handleSave} className="space-y-6">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <ServerGlassIcon className="size-4 text-primary" />
+                Build Runner &amp; ICP Network
+              </CardTitle>
+              {runnerHealthy !== null ? (
+                <Badge variant={runnerHealthy ? "default" : "destructive"}>
+                  {runnerHealthy ? (
+                    <>
+                      <CircleCheckGlassIcon className="size-3.5" />
+                      Runner Online
+                    </>
+                  ) : (
+                    "Runner Offline"
+                  )}
+                </Badge>
+              ) : null}
+            </div>
+            <CardDescription>
+              Direct on-chain verification via <code>@icp-sdk/core</code>.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="runner_url">Build Runner URL</Label>
+              <Input
+                id="runner_url"
+                value={form.runner_url}
+                onChange={(e) =>
+                  setForm({ ...form, runner_url: e.target.value })
+                }
+                className="font-mono text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ic_host">IC Host (Mainnet or Local Replica)</Label>
+              <Input
+                id="ic_host"
+                value={form.ic_host}
+                onChange={(e) => setForm({ ...form, ic_host: e.target.value })}
+                className="font-mono text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ledger_canister_id">ICP Ledger Canister ID</Label>
+              <Input
+                id="ledger_canister_id"
+                value={form.ledger_canister_id}
+                onChange={(e) =>
+                  setForm({ ...form, ledger_canister_id: e.target.value })
+                }
+                className="font-mono text-xs"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="operator_principal">
+                Operator Deposit Principal (Owner of Derived Subaccounts)
+              </Label>
+              <Input
+                id="operator_principal"
+                value={form.operator_principal}
+                onChange={(e) =>
+                  setForm({ ...form, operator_principal: e.target.value })
+                }
+                className="font-mono text-xs"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldGlassIcon className="size-4 text-primary" />
+              Cycles Pricing &amp; Vault Security
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="base_deploy_fee_e8s">
+                  Base Deploy Fee (e8s — 25000000 = 0.25 ICP)
+                </Label>
+                <Input
+                  id="base_deploy_fee_e8s"
+                  value={form.base_deploy_fee_e8s}
+                  onChange={(e) =>
+                    setForm({ ...form, base_deploy_fee_e8s: e.target.value })
+                  }
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="icp_per_tcycles_rate">
+                  ICP per 1T Cycles Rate
+                </Label>
+                <Input
+                  id="icp_per_tcycles_rate"
+                  value={form.icp_per_tcycles_rate}
+                  onChange={(e) =>
+                    setForm({ ...form, icp_per_tcycles_rate: e.target.value })
+                  }
+                  className="font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-3 text-xs">
+              <span>AES-256-GCM Encryption Key Status</span>
+              <Badge
+                variant={
+                  form.encryption_key_status === "configured"
+                    ? "default"
+                    : "outline"
+                }
+              >
+                {form.encryption_key_status === "configured"
+                  ? "ENCRYPTION_KEY Configured"
+                  : "Dev Fallback (Set ENCRYPTION_KEY in .env)"}
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end">
+          <Button type="submit" disabled={saving}>
+            {saving ? (
+              <LoaderCircleGlassIcon className="size-4 animate-spin" />
+            ) : (
+              <SaveGlassIcon className="size-4" />
+            )}
+            Save Settings
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

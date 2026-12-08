@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+.next/
+out/
+*.tsbuildinfo
+
+# Local SQLite & runner temp data
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+.falconcloud-work/
+.icp/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+identity.json
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*

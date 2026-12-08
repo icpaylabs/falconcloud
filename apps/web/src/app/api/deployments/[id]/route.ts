@@ -1,0 +1,81 @@
+import { NextResponse } from "next/server";
+import {
+  deployments,
+  eq,
+  getDb,
+  paymentIntents,
+  projectCanisters,
+  projects,
+} from "@falconcloud/db";
+import { formatE8sToIcp } from "@falconcloud/icp-deployer";
+import { getOperatorSettings } from "@/lib/server";
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const { db } = getDb();
+    const deployment = db
+      .select()
+      .from(deployments)
+      .where(eq(deployments.id, id))
+      .get();
+
+    if (!deployment) {
+      return NextResponse.json(
+        { ok: false, error: "Deployment not found" },
+        { status: 404 }
+      );
+    }
+
+    const project = db
+      .select()
+      .from(projects)
+      .where(eq(projects.id, deployment.projectId))
+      .get();
+
+    const paymentIntent =
+      db
+        .select()
+        .from(paymentIntents)
+        .where(eq(paymentIntents.deploymentId, deployment.id))
+        .get() ?? null;
+
+    const canister =
+      db
+        .select()
+        .from(projectCanisters)
+        .where(eq(projectCanisters.projectId, deployment.projectId))
+        .get() ?? null;
+
+    const op = getOperatorSettings();
+
+    const enrichedPayment = paymentIntent
+      ? {
+          ...paymentIntent,
+          expectedIcp: formatE8sToIcp(BigInt(paymentIntent.expectedE8s)),
+          paidIcp: formatE8sToIcp(BigInt(paymentIntent.paidE8s)),
+          operatorPrincipal: op.operator_principal,
+          ledgerCanisterId: op.ledger_canister_id,
+          // Raw 64-char ICP Account ID hex — natively scannable by NNS, Plug, OISY, Binance & exchanges
+          qrPayload: paymentIntent.accountIdHex,
+        }
+      : null;
+
+    return NextResponse.json({
+      ok: true,
+      deployment,
+      project,
+      paymentIntent: enrichedPayment,
+      canister,
+      allowTestPayment:
+        process.env.FALCONCLOUD_ALLOW_TEST_PAYMENT === "true" ||
+        process.env.NODE_ENV !== "production",
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  }
+}
