@@ -85,6 +85,7 @@ export async function POST(
     const runnerRes = await fetch(`${runnerUrl}/build`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(5000),
       body: JSON.stringify({
         deploymentId,
         repoUrl: project.repoUrl,

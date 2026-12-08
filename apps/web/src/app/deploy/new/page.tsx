@@ -123,7 +123,7 @@ export default function NewDeployPage() {
     }
     setDeploying(true);
     try {
-      const projRes = await fetch("/api/projects", {
+      const res = await fetch("/api/deploy", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -131,57 +131,24 @@ export default function NewDeployPage() {
           repoUrl: cleanedUrl,
           branch: branch.trim() || "main",
           rootDir: rootDir.trim() || ".",
-          framework: "unknown",
-          packageManager: "npm",
           installCmd: installCmd.trim() || "npm install",
           buildCmd: buildCmd.trim() || "npm run build",
           outputDir: outputDir.trim() || "dist",
-        }),
-      });
-      const projData = (await projRes.json()) as {
-        ok: boolean;
-        project?: { id: string };
-        error?: string;
-      };
-      if (!projRes.ok || !projData.ok || !projData.project) {
-        throw new Error(projData.error ?? "Failed to create project");
-      }
-
-      const projectId = projData.project.id;
-
-      if (effectiveEnvEntries.length > 0) {
-        const envRes = await fetch(`/api/projects/${projectId}/env`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entries: effectiveEnvEntries,
-            replaceAll: true,
-          }),
-        });
-        if (!envRes.ok) {
-          throw new Error("Failed to encrypt and save environment variables");
-        }
-      }
-
-      const depRes = await fetch(`/api/projects/${projectId}/deploy`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          branch: branch.trim() || "main",
           githubToken: githubToken.trim() || undefined,
+          envEntries: effectiveEnvEntries,
         }),
       });
-      const depData = (await depRes.json()) as {
+      const data = (await res.json()) as {
         ok: boolean;
         deploymentId?: string;
         error?: string;
       };
-      if (!depRes.ok || !depData.ok || !depData.deploymentId) {
-        throw new Error(depData.error ?? "Failed to start deployment");
+      if (!res.ok || !data.ok || !data.deploymentId) {
+        throw new Error(data.error ?? "Failed to start deployment");
       }
 
       toast.success("Build started! Streaming live logs...");
-      router.push(`/deployments/${depData.deploymentId}`);
+      router.push(`/deployments/${data.deploymentId}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Deployment failed to start");
     } finally {
