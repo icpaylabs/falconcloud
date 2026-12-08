@@ -1,7 +1,19 @@
 import { NextResponse } from "next/server";
 import { and, eq, getDb, projectCanisters, projects, settings } from "@falconcloud/db";
 
-type CanisterAction = "status" | "stop" | "start" | "topup" | "delete";
+type CanisterAction =
+  | "status"
+  | "stop"
+  | "start"
+  | "topup"
+  | "delete"
+  | "add_controller"
+  | "remove_controller"
+  | "logs"
+  | "snapshot_list"
+  | "snapshot_create"
+  | "snapshot_restore"
+  | "snapshot_delete";
 
 const VALID_ACTIONS = new Set<CanisterAction>([
   "status",
@@ -9,6 +21,13 @@ const VALID_ACTIONS = new Set<CanisterAction>([
   "start",
   "topup",
   "delete",
+  "add_controller",
+  "remove_controller",
+  "logs",
+  "snapshot_list",
+  "snapshot_create",
+  "snapshot_restore",
+  "snapshot_delete",
 ]);
 
 export async function POST(
@@ -21,6 +40,8 @@ export async function POST(
       action?: CanisterAction;
       canisterId?: string;
       cyclesAmount?: string;
+      controllerPrincipal?: string;
+      snapshotId?: string;
     };
 
     if (!body.action || !VALID_ACTIONS.has(body.action)) {
@@ -81,6 +102,8 @@ export async function POST(
         canisterId: canisterRow.canisterId,
         network: canisterRow.network,
         cyclesAmount: body.cyclesAmount,
+        controllerPrincipal: body.controllerPrincipal,
+        snapshotId: body.snapshotId,
       }),
     });
 
@@ -91,6 +114,10 @@ export async function POST(
       cyclesBalance?: string | null;
       reclaimedCycles?: string | null;
       memorySize?: string | null;
+      moduleHash?: string | null;
+      controllers?: string[];
+      snapshots?: Array<{ id: string; raw: string }>;
+      logs?: string;
       raw?: string;
     };
 
@@ -123,6 +150,10 @@ export async function POST(
       cyclesBalance: data.cyclesBalance ?? canisterRow.cyclesBalance,
       reclaimedCycles: data.reclaimedCycles ?? null,
       memorySize: data.memorySize ?? null,
+      moduleHash: data.moduleHash ?? null,
+      controllers: data.controllers ?? [],
+      snapshots: data.snapshots ?? [],
+      logs: data.logs ?? null,
       raw: data.raw ?? null,
     });
   } catch (err) {

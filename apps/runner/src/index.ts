@@ -1881,10 +1881,24 @@ const server = http.createServer(async (req, res) => {
 
     if (method === "POST" && pathname === "/canister/manage") {
       const body = await readJsonBody<{
-        action: "status" | "stop" | "start" | "topup" | "delete";
+        action:
+          | "status"
+          | "stop"
+          | "start"
+          | "topup"
+          | "delete"
+          | "add_controller"
+          | "remove_controller"
+          | "logs"
+          | "snapshot_list"
+          | "snapshot_create"
+          | "snapshot_restore"
+          | "snapshot_delete";
         canisterId: string;
         network?: string;
         cyclesAmount?: string;
+        controllerPrincipal?: string;
+        snapshotId?: string;
       }>(req);
 
       if (!body.action || !body.canisterId) {
@@ -1907,6 +1921,9 @@ const server = http.createServer(async (req, res) => {
             status?: string;
             cycles?: string | number;
             memory_size?: string | number;
+            module_hash?: string;
+            settings?: { controllers?: string[] };
+            controllers?: string[];
           };
           return {
             status: parsed.status ?? "Unknown",
@@ -1918,18 +1935,31 @@ const server = http.createServer(async (req, res) => {
               parsed.memory_size !== undefined
                 ? `${parsed.memory_size} bytes`
                 : null,
+            moduleHash: parsed.module_hash ?? null,
+            controllers:
+              parsed.controllers ?? parsed.settings?.controllers ?? [],
           };
         } catch {
           const statusMatch = raw.match(/Status:\s*(\w+)/i);
           const balanceMatch = raw.match(/(?:Balance|Cycles):\s*([0-9_]+)/i);
           const memMatch = raw.match(/Memory Size:\s*([^\n\r]+)/i);
+          const modMatch = raw.match(/Module hash:\s*([0-9a-fx]+)/i);
+          const ctrlMatch = raw.match(/Controllers?:\s*([^\n\r]+)/i);
           const cyclesRaw = balanceMatch
             ? balanceMatch[1].replace(/_/g, "")
             : null;
+          const controllers = ctrlMatch
+            ? ctrlMatch[1]
+                .trim()
+                .split(/[\s,]+/)
+                .filter((s) => s.includes("-"))
+            : [];
           return {
             status: statusMatch ? statusMatch[1] : "Unknown",
             cyclesBalance: cyclesRaw,
             memorySize: memMatch ? memMatch[1].trim() : null,
+            moduleHash: modMatch ? modMatch[1].trim() : null,
+            controllers,
           };
         }
       };
@@ -2054,6 +2084,137 @@ const server = http.createServer(async (req, res) => {
           reclaimedCycles,
           cyclesBalance: "0",
           raw: `${resDel.stdout}\n${resDel.stderr}`.trim(),
+        });
+        return;
+      }
+
+      if (body.action === "add_controller" || body.action === "remove_controller") {
+        const principal = body.controllerPrincipal?.trim();
+        if (!principal) {
+          sendJson(res, 400, { ok: false, error: "controllerPrincipal is required" });
+          return;
+        }
+        const flag =
+          body.action === "add_controller"
+            ? "--add-controller"
+            : "--remove-controller";
+        const resCtrl = await runProcess(
+          "icp",
+          ["canister", "settings", "update", canisterId, flag, principal, "-f", ...netArgs],
+          { cwd: WORK_DIR }
+        );
+        if (resCtrl.code !== 0) {
+          throw new Error(
+            resCtrl.stderr.trim() ||
+              resCtrl.stdout.trim() ||
+              `Failed to ${body.action} via icp-cli`
+          );
+        }
+        const info = await fetchStatus();
+        sendJson(res, 200, { ok: true, action: body.action, canisterId, ...info });
+        return;
+      }
+
+      if (body.action === "logs") {
+        const resLogs = await runProcess(
+          "icp",
+          ["canister", "logs", canisterId, ...netArgs],
+          { cwd: WORK_DIR }
+        );
+        if (resLogs.code !== 0) {
+          throw new Error(
+            resLogs.stderr.trim() ||
+              resLogs.stdout.trim() ||
+              "Failed to fetch canister logs"
+          );
+        }
+        sendJson(res, 200, {
+          ok: true,
+          action: "logs",
+          canisterId,
+          logs: resLogs.stdout.trim() || "(no canister logs)",
+        });
+        return;
+      }
+
+      if (body.action === "snapshot_list") {
+        const resSnap = await runProcess(
+          "icp",
+          ["canister", "snapshot", "list", canisterId, ...netArgs],
+          { cwd: WORK_DIR }
+        );
+        if (resSnap.code !== 0) {
+          throw new Error(
+            resSnap.stderr.trim() ||
+              resSnap.stdout.trim() ||
+              "Failed to list snapshots"
+          );
+        }
+        const snapshots: Array<{ id: string; raw: string }> = [];
+        for (const line of resSnap.stdout.split(/\r?\n/)) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith("─") || trimmed.toLowerCase().startsWith("id")) continue;
+          const idMatch = trimmed.match(/([0-9a-fA-F-]{8,})/);
+          if (idMatch) {
+            snapshots.push({ id: idMatch[1], raw: trimmed });
+          }
+        }
+        sendJson(res, 200, {
+          ok: true,
+          action: "snapshot_list",
+          canisterId,
+          snapshots,
+          raw: resSnap.stdout.trim(),
+        });
+        return;
+      }
+
+      if (body.action === "snapshot_create") {
+        const resSnap = await runProcess(
+          "icp",
+          ["canister", "snapshot", "create", canisterId, ...netArgs],
+          { cwd: WORK_DIR }
+        );
+        if (resSnap.code !== 0) {
+          throw new Error(
+            resSnap.stderr.trim() ||
+              resSnap.stdout.trim() ||
+              "Failed to create snapshot"
+          );
+        }
+        sendJson(res, 200, {
+          ok: true,
+          action: "snapshot_create",
+          canisterId,
+          raw: `${resSnap.stdout}\n${resSnap.stderr}`.trim(),
+        });
+        return;
+      }
+
+      if (body.action === "snapshot_restore" || body.action === "snapshot_delete") {
+        const snapId = body.snapshotId?.trim();
+        if (!snapId) {
+          sendJson(res, 400, { ok: false, error: "snapshotId is required" });
+          return;
+        }
+        const subCmd = body.action === "snapshot_restore" ? "restore" : "delete";
+        const resSnap = await runProcess(
+          "icp",
+          ["canister", "snapshot", subCmd, canisterId, snapId, ...netArgs],
+          { cwd: WORK_DIR }
+        );
+        if (resSnap.code !== 0) {
+          throw new Error(
+            resSnap.stderr.trim() ||
+              resSnap.stdout.trim() ||
+              `Failed to ${subCmd} snapshot`
+          );
+        }
+        sendJson(res, 200, {
+          ok: true,
+          action: body.action,
+          canisterId,
+          raw: `${resSnap.stdout}\n${resSnap.stderr}`.trim(),
         });
         return;
       }

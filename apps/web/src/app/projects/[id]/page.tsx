@@ -176,8 +176,19 @@ function ProjectDetailContent() {
   const [busy, setBusy] = useState(false);
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const [canisterRuntime, setCanisterRuntime] = useState<
-    Record<string, { status: string; memorySize: string | null }>
+    Record<
+      string,
+      {
+        status: string;
+        memorySize: string | null;
+        moduleHash?: string | null;
+        controllers?: string[];
+        snapshots?: Array<{ id: string; raw: string }>;
+        logs?: string | null;
+      }
+    >
   >({});
+  const [controllerInput, setControllerInput] = useState("");
   const [topupCycles, setTopupCycles] = useState("1000000000000");
   const [deleteWithCanister, setDeleteWithCanister] = useState(true);
   const [confirmModal, setConfirmModal] = useState<{
@@ -473,7 +484,20 @@ function ProjectDetailContent() {
 
   const handleCanisterAction = async (
     canisterId: string,
-    action: "status" | "stop" | "start" | "topup" | "delete"
+    action:
+      | "status"
+      | "stop"
+      | "start"
+      | "topup"
+      | "delete"
+      | "add_controller"
+      | "remove_controller"
+      | "logs"
+      | "snapshot_list"
+      | "snapshot_create"
+      | "snapshot_restore"
+      | "snapshot_delete",
+    extra?: { controllerPrincipal?: string; snapshotId?: string }
   ) => {
     setBusy(true);
     setActiveAction(`canister:${canisterId}:${action}`);
@@ -485,6 +509,8 @@ function ProjectDetailContent() {
           action,
           canisterId,
           cyclesAmount: action === "topup" ? topupCycles : undefined,
+          controllerPrincipal: extra?.controllerPrincipal,
+          snapshotId: extra?.snapshotId,
         }),
       });
       const data = (await res.json()) as {
@@ -494,6 +520,10 @@ function ProjectDetailContent() {
         cyclesBalance?: string | null;
         reclaimedCycles?: string | null;
         memorySize?: string | null;
+        moduleHash?: string | null;
+        controllers?: string[];
+        snapshots?: Array<{ id: string; raw: string }>;
+        logs?: string | null;
       };
       if (!res.ok || !data.ok) {
         throw new Error(data.error ?? `Canister ${action} failed`);
@@ -504,14 +534,52 @@ function ProjectDetailContent() {
           ? ` — reclaimed ${formatCycles(data.reclaimedCycles)} back to controller wallet`
           : "";
         toast.success(`Canister ${canisterId} deleted${reclaimedMsg}`);
+      } else if (action === "logs") {
+        setCanisterRuntime((prev) => ({
+          ...prev,
+          [canisterId]: {
+            ...(prev[canisterId] ?? { status: "Running", memorySize: null }),
+            logs: data.logs ?? "(no canister logs)",
+          },
+        }));
+        toast.success("Fetched canister logs");
+      } else if (
+        action === "snapshot_list" ||
+        action === "snapshot_create" ||
+        action === "snapshot_restore" ||
+        action === "snapshot_delete"
+      ) {
+        setCanisterRuntime((prev) => ({
+          ...prev,
+          [canisterId]: {
+            ...(prev[canisterId] ?? { status: "Running", memorySize: null }),
+            snapshots: data.snapshots ?? prev[canisterId]?.snapshots,
+          },
+        }));
+        toast.success(
+          action === "snapshot_list"
+            ? `Found ${(data.snapshots ?? []).length} snapshot(s)`
+            : action === "snapshot_create"
+              ? "Canister snapshot created"
+              : action === "snapshot_restore"
+                ? "Canister restored from snapshot"
+                : "Snapshot deleted"
+        );
       } else {
         setCanisterRuntime((prev) => ({
           ...prev,
           [canisterId]: {
-            status: data.status ?? "Unknown",
-            memorySize: data.memorySize ?? null,
+            ...(prev[canisterId] ?? {}),
+            status: data.status ?? prev[canisterId]?.status ?? "Unknown",
+            memorySize: data.memorySize ?? prev[canisterId]?.memorySize ?? null,
+            moduleHash: data.moduleHash ?? prev[canisterId]?.moduleHash ?? null,
+            controllers:
+              data.controllers && data.controllers.length > 0
+                ? data.controllers
+                : prev[canisterId]?.controllers,
           },
         }));
+        if (action === "add_controller") setControllerInput("");
         toast.success(
           action === "status"
             ? `Canister status: ${data.status}`
@@ -519,7 +587,11 @@ function ProjectDetailContent() {
               ? "Canister paused (stopped)"
               : action === "start"
                 ? "Canister resumed (running)"
-                : "Cycles topped up successfully"
+                : action === "add_controller"
+                  ? "Controller added"
+                  : action === "remove_controller"
+                    ? "Controller removed"
+                    : "Cycles topped up successfully"
         );
       }
       await loadAll();
@@ -1381,6 +1453,241 @@ function ProjectDetailContent() {
                               Delete &amp; Reclaim Cycles
                             </Button>
                           </div>
+                        </div>
+
+                        <Separator />
+
+                        {/* Controllers & Module Metadata */}
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-semibold">
+                                Controllers &amp; Settings
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                Manage controller principals via{" "}
+                                <code className="font-mono">icp canister settings</code>.
+                              </p>
+                            </div>
+                            {rt?.moduleHash ? (
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                Module: {rt.moduleHash.slice(0, 12)}...
+                              </Badge>
+                            ) : null}
+                          </div>
+
+                          {rt?.controllers && rt.controllers.length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                              {rt.controllers.map((ctrl) => (
+                                <div
+                                  key={ctrl}
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px]"
+                                >
+                                  <span>{ctrl}</span>
+                                  <button
+                                    type="button"
+                                    aria-label={`Remove controller ${ctrl}`}
+                                    disabled={busy}
+                                    onClick={() =>
+                                      setConfirmModal({
+                                        title: "Remove Controller Principal?",
+                                        description: `Remove ${ctrl} from ${c.canisterId}. Ensure at least one controller remains or you could lose canister access.`,
+                                        confirmLabel: "Remove Controller",
+                                        destructive: true,
+                                        onConfirm: () =>
+                                          handleCanisterAction(
+                                            c.canisterId,
+                                            "remove_controller",
+                                            { controllerPrincipal: ctrl }
+                                          ),
+                                      })
+                                    }
+                                    className="text-muted-foreground hover:text-destructive"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-muted-foreground">
+                              Click <strong>Refresh Status</strong> above to load active controller principals.
+                            </p>
+                          )}
+
+                          <div className="flex items-center gap-2">
+                            <Input
+                              value={controllerInput}
+                              onChange={(e) => setControllerInput(e.target.value)}
+                              placeholder="Add controller principal (e.g. xxxxx-xxxxx-...-cai)"
+                              className="h-8 font-mono text-xs"
+                            />
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy || !controllerInput.trim()}
+                              onClick={() =>
+                                setConfirmModal({
+                                  title: "Add Controller Principal?",
+                                  description: `Grant controller access on ${c.canisterId} to ${controllerInput.trim()}.`,
+                                  confirmLabel: "Add Controller",
+                                  destructive: false,
+                                  onConfirm: () =>
+                                    handleCanisterAction(
+                                      c.canisterId,
+                                      "add_controller",
+                                      { controllerPrincipal: controllerInput.trim() }
+                                    ),
+                                })
+                              }
+                            >
+                              {activeAction ===
+                              `canister:${c.canisterId}:add_controller` ? (
+                                <Spinner data-icon="inline-start" />
+                              ) : (
+                                <PlusGlassIcon className="size-3.5" />
+                              )}
+                              Add Controller
+                            </Button>
+                          </div>
+                        </div>
+
+                        <Separator />
+
+                        {/* Snapshots & Canister Logs */}
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-xs font-semibold">
+                                Snapshots &amp; Canister Logs
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                Backup/restore canister state or inspect runtime logs.
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() =>
+                                  setConfirmModal({
+                                    title: `Create Snapshot of ${c.canisterId}?`,
+                                    description:
+                                      "Captures an on-chain snapshot of the canister state using icp canister snapshot create.",
+                                    confirmLabel: "Create Snapshot",
+                                    destructive: false,
+                                    onConfirm: () =>
+                                      handleCanisterAction(
+                                        c.canisterId,
+                                        "snapshot_create"
+                                      ),
+                                  })
+                                }
+                              >
+                                {activeAction ===
+                                `canister:${c.canisterId}:snapshot_create` ? (
+                                  <Spinner data-icon="inline-start" />
+                                ) : null}
+                                Create Snapshot
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() =>
+                                  void handleCanisterAction(
+                                    c.canisterId,
+                                    "snapshot_list"
+                                  )
+                                }
+                              >
+                                {activeAction ===
+                                `canister:${c.canisterId}:snapshot_list` ? (
+                                  <Spinner data-icon="inline-start" />
+                                ) : null}
+                                List Snapshots
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() =>
+                                  void handleCanisterAction(c.canisterId, "logs")
+                                }
+                              >
+                                {activeAction === `canister:${c.canisterId}:logs` ? (
+                                  <Spinner data-icon="inline-start" />
+                                ) : null}
+                                Fetch Logs
+                              </Button>
+                            </div>
+                          </div>
+
+                          {rt?.snapshots && rt.snapshots.length > 0 ? (
+                            <div className="divide-y divide-border rounded-lg border border-border bg-muted/30">
+                              {rt.snapshots.map((snap) => (
+                                <div
+                                  key={snap.id}
+                                  className="flex items-center justify-between gap-2 px-3 py-2 font-mono text-[11px]"
+                                >
+                                  <span className="truncate">{snap.raw}</span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-6 px-2 text-[11px]"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        setConfirmModal({
+                                          title: "Restore Snapshot?",
+                                          description: `Restore canister ${c.canisterId} to snapshot ${snap.id}.`,
+                                          confirmLabel: "Restore",
+                                          destructive: false,
+                                          onConfirm: () =>
+                                            handleCanisterAction(
+                                              c.canisterId,
+                                              "snapshot_restore",
+                                              { snapshotId: snap.id }
+                                            ),
+                                        })
+                                      }
+                                    >
+                                      Restore
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-6 px-2 text-[11px] text-destructive"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        setConfirmModal({
+                                          title: "Delete Snapshot?",
+                                          description: `Permanently delete snapshot ${snap.id}.`,
+                                          confirmLabel: "Delete",
+                                          destructive: true,
+                                          onConfirm: () =>
+                                            handleCanisterAction(
+                                              c.canisterId,
+                                              "snapshot_delete",
+                                              { snapshotId: snap.id }
+                                            ),
+                                        })
+                                      }
+                                    >
+                                      Delete
+                                    </Button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
+
+                          {rt?.logs ? (
+                            <pre className="max-h-48 overflow-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-foreground">
+                              {rt.logs}
+                            </pre>
+                          ) : null}
                         </div>
                       </div>
                     );
