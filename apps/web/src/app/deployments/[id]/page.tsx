@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
 import {
   CircleAlertGlassIcon,
   CircleCheckGlassIcon,
@@ -45,6 +44,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
+import { QrCode } from "@/components/qr-code";
 import { StatusBadge } from "@/components/status-badge";
 import { DEPLOYMENT_PHASES as PHASES } from "@/lib/constants";
 import { formatBytes, formatCycles, formatDuration, formatE8s } from "@/lib/utils";
@@ -427,37 +427,50 @@ export default function DeploymentDetailPage() {
 
       {/* 6-Phase Real-Time Stepper */}
       <Card>
-        <CardContent className="p-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+        <CardContent className="p-4 sm:p-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:flex lg:items-center lg:gap-1.5">
             {PHASES.map((phase, idx) => {
               const isDone =
                 deployment?.status === "live" || idx < activePhaseIdx;
               const isCurrent =
                 deployment?.status !== "live" &&
                 deployment?.status !== "failed" &&
+                deployment?.status !== "cancelled" &&
                 idx === activePhaseIdx;
 
               return (
                 <div
                   key={phase.id}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-medium transition-colors ${
-                    isDone
-                      ? "border-success/30 bg-success/10 text-success"
-                      : isCurrent
-                        ? "border-primary/40 bg-primary/10 text-primary"
-                        : "border-border text-muted-foreground"
-                  }`}
+                  className="contents lg:flex lg:flex-1 lg:items-center lg:gap-1.5"
                 >
-                  {isDone ? (
-                    <CircleCheckGlassIcon className="h-4 w-4 shrink-0" />
-                  ) : isCurrent ? (
-                    <LoaderCircleGlassIcon className="h-4 w-4 shrink-0 animate-spin" />
-                  ) : (
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current text-[10px]">
-                      {idx + 1}
-                    </span>
-                  )}
-                  <span className="truncate">{phase.label}</span>
+                  <div
+                    className={`flex flex-1 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                      isDone
+                        ? "border-border bg-muted/40 text-foreground"
+                        : isCurrent
+                          ? "border-primary/40 bg-primary/10 text-primary"
+                          : "border-border/70 text-muted-foreground"
+                    }`}
+                  >
+                    {isDone ? (
+                      <CircleCheckGlassIcon className="h-4 w-4 shrink-0 text-success" />
+                    ) : isCurrent ? (
+                      <Spinner className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-current text-[10px]">
+                        {idx + 1}
+                      </span>
+                    )}
+                    <span className="truncate">{phase.label}</span>
+                  </div>
+                  {idx < PHASES.length - 1 ? (
+                    <div
+                      aria-hidden="true"
+                      className={`hidden h-px w-3 shrink-0 lg:block ${
+                        isDone ? "bg-success/50" : "bg-border"
+                      }`}
+                    />
+                  ) : null}
                 </div>
               );
             })}
@@ -523,20 +536,8 @@ export default function DeploymentDetailPage() {
               </Badge>
             </div>
           </CardHeader>
-          <CardContent className="grid gap-6 md:grid-cols-[220px_1fr]">
-            <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-white p-4">
-              <QRCodeSVG
-                value={paymentIntent.qrPayload}
-                size={192}
-                level="M"
-                bgColor="#ffffff"
-                fgColor="#000000"
-                marginSize={2}
-              />
-              <span className="mt-2 text-[11px] font-medium text-muted-foreground">
-                Scan Account ID (NNS / Plug / OISY / Exchanges)
-              </span>
-            </div>
+          <CardContent className="grid gap-6 md:grid-cols-[230px_1fr] md:items-center">
+            <QrCode value={paymentIntent.qrPayload} />
 
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
