@@ -17,10 +17,22 @@ import {
   ShieldCheckGlassIcon,
   TerminalGlassIcon,
   WalletBalanceGlassIcon,
+  XGlassIcon,
 } from "@thesvg/ui-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Card,
   CardContent,
@@ -135,6 +147,8 @@ export default function DeploymentDetailPage() {
   const [autoScroll, setAutoScroll] = useState(true);
   const [verifying, setVerifying] = useState(false);
   const [redeploying, setRedeploying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number>(1800);
 
   const logEndRef = useRef<HTMLDivElement | null>(null);
@@ -312,6 +326,35 @@ export default function DeploymentDetailPage() {
   const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
   const ss = String(remainingSec % 60).padStart(2, "0");
 
+  const isCancellable = Boolean(
+    deployment &&
+      ["queued", "cloning", "installing", "building", "awaiting_payment"].includes(
+        deployment.status
+      )
+  );
+
+  const handleCancelDeployment = async () => {
+    setCancelling(true);
+    try {
+      const res = await fetch(`/api/deployments/${deploymentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel" }),
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error ?? "Failed to cancel deployment");
+      }
+      toast.success("Deployment cancelled");
+      await fetchDeployment();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Cancel failed");
+    } finally {
+      setCancelling(false);
+      setConfirmCancelOpen(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -330,7 +373,28 @@ export default function DeploymentDetailPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isCancellable ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-destructive hover:text-destructive"
+              disabled={cancelling}
+              onClick={() => setConfirmCancelOpen(true)}
+            >
+              {cancelling ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Cancelling...
+                </>
+              ) : (
+                <>
+                  <XGlassIcon className="h-3.5 w-3.5" />
+                  Cancel
+                </>
+              )}
+            </Button>
+          ) : null}
           {project ? (
             <>
               <Button
@@ -593,10 +657,30 @@ export default function DeploymentDetailPage() {
                   onClick={() =>
                     void verifyPayment({ useOperatorCycles: true })
                   }
-                  disabled={verifying}
+                  disabled={verifying || cancelling}
                 >
                   <GlobeGlassIcon className="h-4 w-4 text-success" />
                   Deploy to Mainnet (.icp0.io) Using Operator Balance
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-destructive"
+                  disabled={cancelling}
+                  onClick={() => setConfirmCancelOpen(true)}
+                >
+                  {cancelling ? (
+                    <>
+                      <Spinner data-icon="inline-start" />
+                      Cancelling...
+                    </>
+                  ) : (
+                    <>
+                      <XGlassIcon className="h-4 w-4" />
+                      Cancel Deploy
+                    </>
+                  )}
                 </Button>
 
                 <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -791,6 +875,43 @@ export default function DeploymentDetailPage() {
           </div>
         </CardContent>
       </Card>
+      <AlertDialog
+        open={confirmCancelOpen}
+        onOpenChange={(open) => {
+          if (!open && !cancelling) setConfirmCancelOpen(false);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel this deployment?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cancels deployment{" "}
+              <span className="font-mono text-foreground">{deploymentId}</span>{" "}
+              and expires its pending ICP payment quote. You can redeploy
+              anytime.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelling}>
+              Keep Running
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={cancelling}
+              onClick={() => void handleCancelDeployment()}
+            >
+              {cancelling ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Cancelling...
+                </>
+              ) : (
+                "Confirm Cancel"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

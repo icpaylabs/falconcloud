@@ -8,7 +8,7 @@ import {
   projects,
 } from "@falconcloud/db";
 import { formatE8sToIcp } from "@falconcloud/icp-deployer";
-import { getOperatorSettings } from "@/lib/server";
+import { appendDeploymentLog, getOperatorSettings } from "@/lib/server";
 
 export async function GET(
   _req: Request,
@@ -74,6 +74,76 @@ export async function GET(
         process.env.FALCONCLOUD_ALLOW_TEST_PAYMENT === "true" ||
         process.env.NODE_ENV !== "production",
     });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const body = (await req.json()) as { action?: string };
+    if (body.action !== "cancel") {
+      return NextResponse.json(
+        { ok: false, error: "Unsupported action" },
+        { status: 400 }
+      );
+    }
+
+    const { db } = getDb();
+    const deployment = db
+      .select()
+      .from(deployments)
+      .where(eq(deployments.id, id))
+      .get();
+
+    if (!deployment) {
+      return NextResponse.json(
+        { ok: false, error: "Deployment not found" },
+        { status: 404 }
+      );
+    }
+
+    if (
+      ["live", "failed", "expired", "cancelled"].includes(deployment.status)
+    ) {
+      return NextResponse.json(
+        { ok: false, error: `Deployment is already ${deployment.status}` },
+        { status: 400 }
+      );
+    }
+
+    db.update(deployments)
+      .set({
+        status: "cancelled",
+        errorSummary: "Cancelled by user",
+      })
+      .where(eq(deployments.id, id))
+      .run();
+
+    db.update(paymentIntents)
+      .set({ status: "expired" })
+      .where(eq(paymentIntents.deploymentId, id))
+      .run();
+
+    appendDeploymentLog({
+      deploymentId: id,
+      phase: deployment.status,
+      level: "warn",
+      message: "Deployment cancelled by user.",
+    });
+
+    const updated = db
+      .select()
+      .from(deployments)
+      .where(eq(deployments.id, id))
+      .get();
+
+    return NextResponse.json({ ok: true, deployment: updated });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
