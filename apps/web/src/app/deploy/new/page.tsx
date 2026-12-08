@@ -12,7 +12,6 @@ import {
   GitBranchGlassIcon,
   InfoGlassIcon,
   KeyGlassIcon,
-  LoaderCircleGlassIcon,
   LockGlassIcon,
   PlusGlassIcon,
   RocketGlassIcon,
@@ -44,6 +43,7 @@ import {
 } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner, SpinnerBadge } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -96,6 +96,7 @@ function NewDeployForm() {
   const [envRows, setEnvRows] = useState<EnvRow[]>([{ key: "", value: "" }]);
   const [revealEnv, setRevealEnv] = useState(false);
   const [deploying, setDeploying] = useState(false);
+  const [draftHydrated, setDraftHydrated] = useState(false);
 
   const effectiveEnvEntries = useMemo(() => {
     if (envMode === "raw") {
@@ -229,11 +230,79 @@ function NewDeployForm() {
 
     const repo = searchParams.get("repo");
     const auto = searchParams.get("autoDetect");
-    if (repo && auto === "1") {
-      void runDetect(repo);
+    if (repo) {
+      if (auto === "1") {
+        void runDetect(repo);
+      }
+    } else {
+      try {
+        const rawDraft = window.localStorage.getItem("falconcloud-deploy-draft");
+        if (rawDraft) {
+          const d = JSON.parse(rawDraft) as {
+            repoUrl?: string;
+            branch?: string;
+            rootDir?: string;
+            projectName?: string;
+            installCmd?: string;
+            buildCmd?: string;
+            outputDir?: string;
+            envMode?: "raw" | "table";
+            rawEnv?: string;
+            envRows?: EnvRow[];
+          };
+          if (d.repoUrl) setRepoUrl(d.repoUrl);
+          if (d.branch) setBranch(d.branch);
+          if (d.rootDir) setRootDir(d.rootDir);
+          if (d.projectName) setProjectName(d.projectName);
+          if (d.installCmd) setInstallCmd(d.installCmd);
+          if (d.buildCmd) setBuildCmd(d.buildCmd);
+          if (d.outputDir) setOutputDir(d.outputDir);
+          if (d.envMode) setEnvMode(d.envMode);
+          if (typeof d.rawEnv === "string") setRawEnv(d.rawEnv);
+          if (Array.isArray(d.envRows) && d.envRows.length > 0) setEnvRows(d.envRows);
+        }
+      } catch {
+        // ignore invalid draft
+      }
     }
+    setDraftHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!draftHydrated) return;
+    try {
+      window.localStorage.setItem(
+        "falconcloud-deploy-draft",
+        JSON.stringify({
+          repoUrl,
+          branch,
+          rootDir,
+          projectName,
+          installCmd,
+          buildCmd,
+          outputDir,
+          envMode,
+          rawEnv,
+          envRows,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    draftHydrated,
+    repoUrl,
+    branch,
+    rootDir,
+    projectName,
+    installCmd,
+    buildCmd,
+    outputDir,
+    envMode,
+    rawEnv,
+    envRows,
+  ]);
 
   useEffect(() => {
     const trimmed = repoUrl.trim();
@@ -329,6 +398,7 @@ function NewDeployForm() {
         throw new Error(depData.error ?? "Failed to start deployment");
       }
 
+      window.localStorage.removeItem("falconcloud-deploy-draft");
       toast.success("Build started! Streaming live logs...");
       router.push(`/deployments/${depData.deploymentId}`);
     } catch (err) {
@@ -406,11 +476,16 @@ function NewDeployForm() {
                 disabled={detecting}
               >
                 {detecting ? (
-                  <LoaderCircleGlassIcon className="h-4 w-4 animate-spin" />
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    Detecting...
+                  </>
                 ) : (
-                  <ScanGlassIcon className="h-4 w-4" />
+                  <>
+                    <ScanGlassIcon className="h-4 w-4" />
+                    Detect Stack
+                  </>
                 )}
-                Detect Stack
               </Button>
             </div>
           </div>
@@ -428,9 +503,9 @@ function NewDeployForm() {
               <div className="flex items-center justify-between">
                 <Label htmlFor="branch">Branch</Label>
                 {inspectingRepo ? (
-                  <span className="text-[10px] text-muted-foreground">
-                    Syncing...
-                  </span>
+                  <SpinnerBadge variant="outline" className="h-4 px-1.5 text-[10px]">
+                    Syncing
+                  </SpinnerBadge>
                 ) : repoBranches.length > 0 ? (
                   <span className="text-[10px] text-muted-foreground">
                     {repoBranches.length} branch{repoBranches.length === 1 ? "" : "es"}
@@ -969,19 +1044,50 @@ function NewDeployForm() {
               before uploading on-chain.
             </p>
           </div>
-          <Button
-            type="button"
-            size="lg"
-            onClick={() => void handleDeploy()}
-            disabled={deploying || !repoUrl.trim()}
-          >
-            {deploying ? (
-              <LoaderCircleGlassIcon className="size-4 animate-spin" />
-            ) : (
-              <RocketGlassIcon className="size-4" />
-            )}
-            Deploy On-Chain
-          </Button>
+          <div className="flex items-center gap-2">
+            {(repoUrl.trim() || rawEnv.trim() || projectName.trim()) ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={deploying}
+                onClick={() => {
+                  setRepoUrl("");
+                  setBranch("main");
+                  setRootDir(".");
+                  setProjectName("");
+                  setInstallCmd("npm install");
+                  setBuildCmd("npm run build");
+                  setOutputDir("dist");
+                  setRawEnv("");
+                  setEnvRows([{ key: "", value: "" }]);
+                  setDetection(null);
+                  window.localStorage.removeItem("falconcloud-deploy-draft");
+                  toast.success("Draft cleared");
+                }}
+              >
+                Clear Draft
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="lg"
+              onClick={() => void handleDeploy()}
+              disabled={deploying || !repoUrl.trim()}
+            >
+              {deploying ? (
+                <>
+                  <Spinner data-icon="inline-start" />
+                  Starting Build...
+                </>
+              ) : (
+                <>
+                  <RocketGlassIcon className="size-4" />
+                  Deploy On-Chain
+                </>
+              )}
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

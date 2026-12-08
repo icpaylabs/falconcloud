@@ -13,7 +13,6 @@ import {
   ExternalLinkGlassIcon,
   GlobeGlassIcon,
   KeyGlassIcon,
-  LoaderCircleGlassIcon,
   PauseGlassIcon,
   PlayGlassIcon,
   PlusGlassIcon,
@@ -55,6 +54,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -594,11 +594,16 @@ function ProjectDetailContent() {
 
         <Button onClick={() => void handleRedeploy()} disabled={busy}>
           {busy ? (
-            <LoaderCircleGlassIcon className="size-4 animate-spin" />
+            <>
+              <Spinner data-icon="inline-start" />
+              Processing...
+            </>
           ) : (
-            <RocketGlassIcon className="size-4" />
+            <>
+              <RocketGlassIcon className="size-4" />
+              Trigger New Deploy
+            </>
           )}
-          Trigger New Deploy
         </Button>
       </div>
 

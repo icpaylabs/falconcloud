@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { Spinner } from "@/components/ui/spinner";
 import {
   DEPLOYMENT_STATUS,
   DEPLOYMENT_STATUS_META,
@@ -18,9 +19,7 @@ export function StatusBadge({ status }: { status: string }) {
         isLive ? "border-success/40 bg-success/10 text-success" : undefined
       }
     >
-      {meta.pulse ? (
-        <span className="size-1.5 rounded-full bg-current animate-pulse" />
-      ) : null}
+      {meta.pulse ? <Spinner data-icon="inline-start" className="size-3" /> : null}
       {meta.label}
     </Badge>
   );
