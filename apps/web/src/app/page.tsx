@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRightGlassIcon,
   CircleCheckGlassIcon,
   CpuGlassIcon,
-  ExternalLinkGlassIcon,
   GitBranchGlassIcon,
   GlobeGlassIcon,
   LayersGlassIcon,
@@ -15,8 +14,9 @@ import {
   QrCodeGlassIcon,
   RocketGlassIcon,
   ShieldCheckGlassIcon,
-  TerminalGlassIcon,
 } from "@thesvg/ui-react";
+import { GitHubConnectPicker } from "@/components/github-connect-picker";
+import { RecentDeploymentsSection } from "@/components/overview/RecentDeploymentsSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,27 +32,10 @@ import {
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
-import { FrameworkBadge } from "@/components/framework-badge";
-import { GitHubConnectPicker } from "@/components/github-connect-picker";
-import { StatusBadge } from "@/components/status-badge";
+import { useOverviewData } from "@/hooks/overview/useOverviewData";
 import { DEPLOYMENT_STATUS } from "@/lib/constants";
-import { formatBytes, formatDuration } from "@/lib/utils";
 import { setPendingRepo } from "@/lib/pending-repo";
-
-interface RecentDeployment {
-  id: string;
-  projectId: string;
-  projectName: string;
-  framework: string;
-  branch: string;
-  status: string;
-  liveUrl: string | null;
-  totalBytes: number;
-  durationMs: number | null;
-  createdAt: string;
-}
 
 const WORKFLOW_STEPS = [
   {
@@ -84,59 +67,18 @@ const WORKFLOW_STEPS = [
 export default function HomePage() {
   const router = useRouter();
   const [repoUrl, setRepoUrl] = useState("");
-  const [deployments, setDeployments] = useState<RecentDeployment[]>([]);
-  const [projectCount, setProjectCount] = useState(0);
-  const [runnerHealthy, setRunnerHealthy] = useState<boolean | null>(null);
   const [navigating, setNavigating] = useState(false);
-
-  useEffect(() => {
-    void (async () => {
-      try {
-        const [depRes, projRes, setRes] = await Promise.all([
-          fetch("/api/deployments"),
-          fetch("/api/projects"),
-          fetch("/api/settings"),
-        ]);
-        const depData = (await depRes.json()) as {
-          ok: boolean;
-          deployments?: RecentDeployment[];
-        };
-        const projData = (await projRes.json()) as {
-          ok: boolean;
-          projects?: unknown[];
-        };
-        const setData = (await setRes.json()) as {
-          ok: boolean;
-          runnerHealthy?: boolean;
-        };
-        if (depData.ok && depData.deployments) {
-          setDeployments(depData.deployments);
-        }
-        if (projData.ok && projData.projects) {
-          setProjectCount(projData.projects.length);
-        }
-        if (setData.ok) {
-          setRunnerHealthy(Boolean(setData.runnerHealthy));
-        }
-      } catch {
-        // ignore initial fetch errors
-      }
-    })();
-  }, []);
+  const { deployments, projectCount, runnerHealthy } = useOverviewData();
 
   const handleQuickStart = (e: React.FormEvent) => {
     e.preventDefault();
     setNavigating(true);
     const cleaned = repoUrl.trim();
-    if (cleaned) {
-      setPendingRepo(cleaned);
-    }
+    if (cleaned) setPendingRepo(cleaned);
     router.push("/deploy/new");
   };
 
-  const liveCount = deployments.filter(
-    (d) => d.status === DEPLOYMENT_STATUS.LIVE
-  ).length;
+  const liveCount = deployments.filter((d) => d.status === DEPLOYMENT_STATUS.LIVE).length;
 
   return (
     <div className="space-y-12">
@@ -153,16 +95,14 @@ export default function HomePage() {
 
           <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-5xl">
             Paste a GitHub Repo.{" "}
-            <span className="whitespace-nowrap text-primary">
-              Deploy 100% On-Chain.
-            </span>
+            <span className="whitespace-nowrap text-primary">Deploy 100% On-Chain.</span>
           </h1>
 
           <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
             Auto-detect Next.js, Vite, Astro, CRA, or Static HTML. Encrypt your{" "}
-            <code className="rounded bg-muted px-1.5 py-0.5 text-sm">.env</code>{" "}
-            vault, watch live build logs, pay exact cycles via ICP QR code, and
-            go live on an ICP Asset Canister automatically.
+            <code className="rounded bg-muted px-1.5 py-0.5 text-sm">.env</code> vault, watch live
+            build logs, pay exact cycles via ICP QR code, and go live on an ICP Asset Canister
+            automatically.
           </p>
 
           <form
@@ -210,9 +150,7 @@ export default function HomePage() {
                     <step.icon className="size-3.5 text-primary" />
                     {step.label}
                   </div>
-                  <p className="mt-1.5 leading-relaxed text-muted-foreground">
-                    {step.detail}
-                  </p>
+                  <p className="mt-1.5 leading-relaxed text-muted-foreground">{step.detail}</p>
                 </HoverCardContent>
               </HoverCard>
             ))}
@@ -233,9 +171,7 @@ export default function HomePage() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Live On-Chain Deployments</CardDescription>
-            <CardTitle className="text-3xl font-bold text-success">
-              {liveCount}
-            </CardTitle>
+            <CardTitle className="text-3xl font-bold text-success">{liveCount}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             Served directly from ICP Asset Canisters
@@ -270,118 +206,7 @@ export default function HomePage() {
 
       <GitHubConnectPicker mode="navigate" returnTo="/" />
 
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              Recent Deployments
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Click any deployment to inspect live logs, ICP payment status, or
-              open the live URL.
-            </p>
-          </div>
-          <Button variant="outline" size="sm" render={<Link href="/projects" />}>View All Projects</Button>
-        </div>
-
-        <Card className="py-0">
-          <CardContent className="p-0">
-            {deployments.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-                <TerminalGlassIcon className="size-8 text-muted-foreground" />
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">No deployments yet</p>
-                  <p className="text-xs text-muted-foreground">
-                    Paste a GitHub repository URL above to trigger your first
-                    on-chain deployment.
-                  </p>
-                </div>
-                <Button size="sm" render={<Link href="/deploy/new" />}>Start First Deployment</Button>
-              </div>
-            ) : (
-              <div>
-                {deployments.map((dep, idx) => (
-                  <div key={dep.id}>
-                    {idx > 0 ? <Separator /> : null}
-                    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-muted/40 transition-colors">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <Link
-                            href={`/deployments/${dep.id}`}
-                            className="font-semibold hover:text-primary transition-colors"
-                          >
-                            {dep.projectName}
-                          </Link>
-                          <StatusBadge status={dep.status} />
-                          <HoverCard>
-                            <HoverCardTrigger
-                              render={
-                                <span className="inline-flex cursor-help" />
-                              }
-                            >
-                              <FrameworkBadge framework={dep.framework} />
-                            </HoverCardTrigger>
-                            <HoverCardContent className="w-64 text-xs">
-                              <p className="font-semibold text-foreground">
-                                Build Artifact Summary
-                              </p>
-                              <div className="mt-1.5 space-y-1 text-muted-foreground">
-                                <p>
-                                  Framework:{" "}
-                                  <span className="font-mono text-foreground">
-                                    {dep.framework}
-                                  </span>
-                                </p>
-                                <p>
-                                  Branch:{" "}
-                                  <span className="font-mono text-foreground">
-                                    {dep.branch}
-                                  </span>
-                                </p>
-                                {dep.totalBytes > 0 ? (
-                                  <p>
-                                    Bundle Size:{" "}
-                                    <span className="font-mono text-foreground">
-                                      {formatBytes(dep.totalBytes)}
-                                    </span>
-                                  </p>
-                                ) : null}
-                              </div>
-                            </HoverCardContent>
-                          </HoverCard>
-                        </div>
-                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                          <span className="font-mono">{dep.id}</span>
-                          <span>branch: {dep.branch}</span>
-                          {dep.totalBytes > 0 ? (
-                            <span>{formatBytes(dep.totalBytes)}</span>
-                          ) : null}
-                          {dep.durationMs ? (
-                            <span>{formatDuration(dep.durationMs)}</span>
-                          ) : null}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {dep.liveUrl ? (
-                          <Button variant="outline" size="sm" render={<a href={dep.liveUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                             />}>
-                              Visit Live
-                              <ExternalLinkGlassIcon className="size-3.5" />
-                            </Button>
-                        ) : null}
-                        <Button variant="secondary" size="sm" render={<Link href={`/deployments/${dep.id}`} />}>Inspect</Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </section>
+      <RecentDeploymentsSection deployments={deployments} />
     </div>
   );
 }
