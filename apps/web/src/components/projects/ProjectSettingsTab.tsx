@@ -1,0 +1,160 @@
+"use client";
+
+import { SaveGlassIcon, TrashGlassIcon } from "@thesvg/ui-react";
+import type { ConfirmModalConfig } from "@/components/projects/ProjectDeploymentsTab";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+
+interface SettingsFormState {
+  branch: string;
+  rootDir: string;
+  installCmd: string;
+  buildCmd: string;
+  outputDir: string;
+}
+
+interface ProjectSettingsTabProps {
+  projectName: string;
+  settingsForm: SettingsFormState;
+  setSettingsForm: (next: SettingsFormState) => void;
+  deleteWithCanister: boolean;
+  setDeleteWithCanister: (v: boolean) => void;
+  busy: boolean;
+  onUpdateProject: (e: React.FormEvent) => Promise<void>;
+  onDeleteProject: () => Promise<void>;
+  onConfirm: (config: ConfirmModalConfig) => void;
+}
+
+export function ProjectSettingsTab({
+  projectName,
+  settingsForm,
+  setSettingsForm,
+  deleteWithCanister,
+  setDeleteWithCanister,
+  busy,
+  onUpdateProject,
+  onDeleteProject,
+  onConfirm,
+}: ProjectSettingsTabProps) {
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Build &amp; Repository Settings</CardTitle>
+          <CardDescription>
+            Update branch, build commands, or output directory for future deployments.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={(e) => void onUpdateProject(e)} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="set-branch">Git Branch</Label>
+                <Input
+                  id="set-branch"
+                  value={settingsForm.branch}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, branch: e.target.value })}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="set-root">Root Directory</Label>
+                <Input
+                  id="set-root"
+                  value={settingsForm.rootDir}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, rootDir: e.target.value })}
+                  className="font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="set-install">Install Command</Label>
+                <Input
+                  id="set-install"
+                  value={settingsForm.installCmd}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, installCmd: e.target.value })}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="set-build">Build Command</Label>
+                <Input
+                  id="set-build"
+                  value={settingsForm.buildCmd}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, buildCmd: e.target.value })}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="set-out">Output Directory</Label>
+                <Input
+                  id="set-out"
+                  value={settingsForm.outputDir}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, outputDir: e.target.value })}
+                  className="font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <Button type="submit" size="sm" disabled={busy}>
+              <SaveGlassIcon className="size-3.5" />
+              Save Build Settings
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card className="border-destructive/40">
+        <CardHeader>
+          <CardTitle className="text-destructive">Danger Zone</CardTitle>
+          <CardDescription>
+            Permanently remove this project from FalconCloud. Optionally reclaim remaining ICP
+            cycles and delete the on-chain canister.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between rounded-lg border border-border p-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-medium">Also Reclaim Cycles &amp; Delete ICP Canister</p>
+              <p className="text-[11px] text-muted-foreground">
+                Stops each project canister and withdraws remaining cycles before deleting.
+              </p>
+            </div>
+            <Switch checked={deleteWithCanister} onCheckedChange={setDeleteWithCanister} />
+          </div>
+
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={busy}
+            onClick={() =>
+              onConfirm({
+                title: `Permanently Delete "${projectName}"?`,
+                description: deleteWithCanister
+                  ? "This deletes the project, deployment logs, .env vault, and also stops/deletes its ICP Asset Canister(s) while reclaiming remaining cycles."
+                  : "This deletes the project, deployment logs, and .env vault from FalconCloud while leaving its on-chain canister(s) running.",
+                confirmLabel: "Confirm Permanent Delete",
+                destructive: true,
+                onConfirm: onDeleteProject,
+              })
+            }
+          >
+            <TrashGlassIcon className="size-3.5" />
+            Delete Project
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
