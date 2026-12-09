@@ -159,6 +159,15 @@ export async function PATCH(
       message: "Deployment cancelled by user.",
     });
 
+    const op = getOperatorSettings();
+    const runnerUrl = op.runner_url.replace(/\/$/, "");
+    void fetch(`${runnerUrl}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deploymentId: id }),
+      signal: AbortSignal.timeout(4000),
+    }).catch(() => undefined);
+
     const updated = db
       .select()
       .from(deployments)

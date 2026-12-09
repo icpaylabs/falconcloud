@@ -1,5 +1,46 @@
-import { spawn } from "node:child_process";
-import { logBus, type LogEvent } from "./config.js";
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { ARTIFACTS_DIR, logBus, WORK_DIR, type LogEvent } from "./config.js";
+
+const activeJobs = new Map<
+  string,
+  { controller: AbortController; child?: ChildProcess }
+>();
+
+export function registerJob(deploymentId: string): AbortSignal {
+  const existing = activeJobs.get(deploymentId);
+  if (existing) existing.controller.abort();
+  const controller = new AbortController();
+  activeJobs.set(deploymentId, { controller });
+  return controller.signal;
+}
+
+export function clearJob(deploymentId: string): void {
+  activeJobs.delete(deploymentId);
+}
+
+export function cancelJob(deploymentId: string): void {
+  const job = activeJobs.get(deploymentId);
+  if (job) {
+    job.controller.abort();
+    if (job.child && !job.child.killed) {
+      try {
+        job.child.kill("SIGKILL");
+      } catch {
+        // ignore already-exited child
+      }
+    }
+    activeJobs.delete(deploymentId);
+  }
+
+  const batch = logBatchMap.get(deploymentId);
+  if (batch?.timer) clearTimeout(batch.timer);
+  logBatchMap.delete(deploymentId);
+
+  fs.rmSync(path.join(WORK_DIR, deploymentId), { recursive: true, force: true });
+  fs.rmSync(path.join(ARTIFACTS_DIR, deploymentId), { recursive: true, force: true });
+}
 
 export function runProcess(
   command: string,
@@ -9,6 +50,7 @@ export function runProcess(
     env?: NodeJS.ProcessEnv;
     onLine?: (line: string, isError: boolean) => void;
     shell?: boolean;
+    deploymentId?: string;
   }
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
@@ -17,6 +59,11 @@ export function runProcess(
       env: options.env ?? process.env,
       shell: options.shell ?? false,
     });
+
+    if (options.deploymentId) {
+      const job = activeJobs.get(options.deploymentId);
+      if (job) job.child = child;
+    }
 
     let stdout = "";
     let stderr = "";
@@ -47,6 +94,10 @@ export function runProcess(
 
     child.on("error", (err) => reject(err));
     child.on("close", (code) => {
+      if (options.deploymentId) {
+        const job = activeJobs.get(options.deploymentId);
+        if (job && job.child === child) job.child = undefined;
+      }
       if (outBuf.trim().length > 0) options.onLine?.(outBuf.trim(), false);
       if (errBuf.trim().length > 0) options.onLine?.(errBuf.trim(), true);
       resolve({ code: code ?? 1, stdout, stderr });

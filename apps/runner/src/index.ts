@@ -19,7 +19,7 @@ import { handleDetect } from "./detect.js";
 import { handleDomainsManage } from "./domains.js";
 import { isGithubCliOrEnvConnected } from "./git.js";
 import { handleGithubInspect, handleGithubRepos } from "./github.js";
-import { runProcess } from "./process.js";
+import { cancelJob, runProcess } from "./process.js";
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
@@ -118,6 +118,17 @@ const server = http.createServer(async (req, res) => {
       }
       sendJson(res, 202, { ok: true, deploymentId: body.deploymentId });
       void executeDeployJob(body);
+      return;
+    }
+
+    if (method === "POST" && pathname === "/cancel") {
+      const body = await readJsonBody<{ deploymentId?: string }>(req);
+      if (!body.deploymentId) {
+        sendJson(res, 400, { ok: false, error: "deploymentId is required" });
+        return;
+      }
+      cancelJob(body.deploymentId);
+      sendJson(res, 200, { ok: true, deploymentId: body.deploymentId });
       return;
     }
 

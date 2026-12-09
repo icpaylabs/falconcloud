@@ -10,7 +10,14 @@ import {
   normalizeRepoInput,
 } from "./git.js";
 import { autoAdaptNextForStaticExport } from "./next-adapt.js";
-import { emitCallback, flushLogBatch, runProcess, sendLog } from "./process.js";
+import {
+  clearJob,
+  emitCallback,
+  flushLogBatch,
+  registerJob,
+  runProcess,
+  sendLog,
+} from "./process.js";
 
 export interface BuildJobInput {
   deploymentId: string;
@@ -27,6 +34,7 @@ export interface BuildJobInput {
 
 export async function executeBuildJob(input: BuildJobInput): Promise<void> {
   const { deploymentId, callbackBaseUrl } = input;
+  const signal = registerJob(deploymentId);
   const jobDir = path.join(WORK_DIR, deploymentId);
   const repoDir = path.join(jobDir, "repo");
   const artifactDir = path.join(jobDir, "artifact");
@@ -135,10 +143,12 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
         cwd: projectDir,
         env: injectedEnv,
         shell: true,
+        deploymentId,
         onLine: (line, isErr) => {
           void sendLog(callbackBaseUrl, deploymentId, "installing", isErr ? "warn" : "info", line);
         },
       });
+      if (signal.aborted) return;
       if (installRes.code !== 0) {
         throw new Error(`Install command failed with exit code ${installRes.code}`);
       }
@@ -154,6 +164,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       );
     }
 
+    if (signal.aborted) return;
     const buildCmd = hasPackageJson ? input.buildCmd?.trim() || detected.buildCmd : "";
     if (buildCmd) {
       await sendLog(callbackBaseUrl, deploymentId, "building", "info", `Running: ${buildCmd}`, "building");
@@ -161,6 +172,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
         cwd: projectDir,
         env: injectedEnv,
         shell: true,
+        deploymentId,
         onLine: (line, isErr) => {
           void sendLog(callbackBaseUrl, deploymentId, "building", isErr ? "warn" : "info", line);
         },
@@ -204,6 +216,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       `Artifact ready: ${collected.assets.length} files (${(collected.totalBytes / 1024).toFixed(1)} KB), manifest ${collected.manifestHash.slice(0, 12)}.`
     );
 
+    if (signal.aborted) return;
     fs.rmSync(repoDir, { recursive: true, force: true });
     await flushLogBatch(deploymentId);
     await emitCallback(callbackBaseUrl, `/api/deployments/${deploymentId}/build-ready`, {
@@ -216,6 +229,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
     for (const file of envFilesCreated) {
       if (fs.existsSync(file)) fs.rmSync(file, { force: true });
     }
+    if (signal.aborted) return;
     const message = err instanceof Error ? err.message : String(err);
     await sendLog(callbackBaseUrl, deploymentId, "building", "error", `Build failed: ${message}`, "failed");
     await emitCallback(callbackBaseUrl, `/api/deployments/${deploymentId}/runner-events`, {
@@ -226,6 +240,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       errorSummary: message,
     });
   } finally {
+    clearJob(deploymentId);
     fs.rmSync(jobDir, { recursive: true, force: true });
   }
 }
