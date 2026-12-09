@@ -149,21 +149,6 @@ export function GitHubConnectPicker({
     }
   };
 
-  const handleUseGhCli = async () => {
-    setBusy(true);
-    try {
-      const data = await postGithubConnectionAction({ action: "use_gh_cli" });
-      setShowTokenForm(false);
-      applyPayload(data);
-      window.localStorage.setItem(GH_CACHE_KEY, JSON.stringify(data));
-      toast.success(`Connected via gh CLI as @${data.user?.login ?? "github"}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "gh CLI not connected");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleDisconnect = async () => {
     setBusy(true);
     try {
@@ -290,28 +275,23 @@ export function GitHubConnectPicker({
                 ) : null}
               </>
             ) : (
-              <>
-                {oauthConfigured ? (
-                  <Button
-                    size="sm"
-                    render={
-                      <a href={`/api/github/oauth/start?returnTo=${encodeURIComponent(returnTo)}`} />
-                    }
-                  >
-                    Connect GitHub (OAuth)
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant={oauthConfigured ? "outline" : "default"}
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => setShowTokenForm((v) => !v)}
-                >
-                  <KeyGlassIcon className="size-3.5" />
-                  Connect GitHub
-                </Button>
-              </>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  if (oauthConfigured) {
+                    window.location.assign(
+                      `/api/github/oauth/start?returnTo=${encodeURIComponent(returnTo)}`
+                    );
+                  } else {
+                    setShowTokenForm((v) => !v);
+                  }
+                }}
+              >
+                <KeyGlassIcon className="size-3.5" />
+                Connect GitHub
+              </Button>
             )}
           </div>
         </div>
@@ -322,18 +302,16 @@ export function GitHubConnectPicker({
           {showTokenForm || (!connected && !loading) ? (
             <div className="space-y-2.5 rounded-lg border border-border bg-background/60 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-medium">Authorize Private &amp; Public GitHub Access</p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="h-7 text-xs"
-                    disabled={busy}
-                    onClick={() => void handleUseGhCli()}
-                  >
-                    Use Local gh CLI
-                  </Button>
+                <p className="text-xs font-medium">Authorize GitHub Access</p>
+                <div className="flex items-center gap-3">
+                  {oauthConfigured ? (
+                    <a
+                      href={`/api/github/oauth/start?returnTo=${encodeURIComponent(returnTo)}`}
+                      className="text-[11px] font-medium text-primary hover:underline"
+                    >
+                      Connect via GitHub OAuth
+                    </a>
+                  ) : null}
                   <a
                     href="https://github.com/settings/tokens/new?scopes=repo,read:user&description=FalconCloud"
                     target="_blank"

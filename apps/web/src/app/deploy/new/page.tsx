@@ -243,7 +243,7 @@ export default function NewDeployPage() {
                   </Badge>
                 ) : githubConnected ? (
                   <Badge variant="secondary" className="h-5 text-[10px] text-success">
-                    gh CLI Connected (Private Repos Ready)
+                    GitHub Connected (Private Repos Ready)
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="h-5 text-[10px]">
@@ -262,7 +262,7 @@ export default function NewDeployPage() {
                   ? "Hide Token"
                   : githubToken.trim()
                     ? "Edit Token"
-                    : "Private Repo? Connect Token"}
+                    : "Use a token instead"}
               </Button>
             </div>
 
