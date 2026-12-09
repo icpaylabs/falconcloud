@@ -16,7 +16,7 @@ interface LiveLogsCardProps {
 export function LiveLogsCard({ logs, copiedLogs, onCopyLogs }: LiveLogsCardProps) {
   const [phaseFilter, setPhaseFilter] = useState("all");
   const [autoScroll, setAutoScroll] = useState(true);
-  const logEndRef = useRef<HTMLDivElement | null>(null);
+  const logContainerRef = useRef<HTMLDivElement | null>(null);
 
   const filteredLogs = useMemo(() => {
     if (phaseFilter === "all") return logs;
@@ -24,8 +24,9 @@ export function LiveLogsCard({ logs, copiedLogs, onCopyLogs }: LiveLogsCardProps
   }, [logs, phaseFilter]);
 
   useEffect(() => {
-    if (autoScroll && logEndRef.current) {
-      logEndRef.current.scrollIntoView({ behavior: "smooth" });
+    const el = logContainerRef.current;
+    if (autoScroll && el) {
+      el.scrollTop = el.scrollHeight;
     }
   }, [logs, autoScroll]);
 
@@ -68,7 +69,10 @@ export function LiveLogsCard({ logs, copiedLogs, onCopyLogs }: LiveLogsCardProps
         </div>
       </CardHeader>
       <CardContent>
-        <div className="h-80 overflow-y-auto rounded-lg border border-border bg-card p-4 font-mono text-xs leading-relaxed text-card-foreground">
+        <div
+          ref={logContainerRef}
+          className="h-80 overflow-y-auto rounded-lg border border-border bg-card p-4 font-mono text-xs leading-relaxed text-card-foreground"
+        >
           {filteredLogs.length === 0 ? (
             <p className="text-muted-foreground">Waiting for build runner logs...</p>
           ) : (
@@ -94,7 +98,6 @@ export function LiveLogsCard({ logs, copiedLogs, onCopyLogs }: LiveLogsCardProps
               </div>
             ))
           )}
-          <div ref={logEndRef} />
         </div>
       </CardContent>
     </Card>
