@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   EyeGlassIcon,
@@ -29,8 +28,6 @@ import { consumePendingRepo } from "@/lib/pending-repo";
 import { extractRepoName } from "@/lib/utils";
 
 export default function NewDeployPage() {
-  const router = useRouter();
-
   const [repoUrl, setRepoUrl] = useState("");
   const [branch, setBranch] = useState("main");
   const [rootDir, setRootDir] = useState(".");
@@ -126,11 +123,11 @@ export default function NewDeployPage() {
         throw new Error(data.error ?? "Failed to start deployment");
       }
 
-      toast.success("Build started! Streaming live logs...");
-      router.push(`/deployments/${data.deploymentId}`);
+      toast.success("Build started! Opening deployment stepper...");
+      window.location.assign(`/deployments/${data.deploymentId}`);
+      return;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Deployment failed to start");
-    } finally {
       setDeploying(false);
     }
   };
