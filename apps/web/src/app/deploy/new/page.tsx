@@ -3,35 +3,32 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  EyeGlassIcon,
-  EyeOffGlassIcon,
   FolderGit2GlassIcon,
   GitBranchGlassIcon,
-  LockGlassIcon,
-  RocketGlassIcon,
 } from "@thesvg/ui-react";
 import { parseEnvText, scanEnvVariables } from "@falconcloud/stack-detector/env";
+import { BuildSettingsAccordion } from "@/components/deploy/BuildSettingsAccordion";
 import { DeployEnvCard, type EnvRow } from "@/components/deploy/DeployEnvCard";
 import {
   BranchCombobox,
   RepoUrlCombobox,
   type ConnectedRepoOption,
 } from "@/components/deploy/RepoAndBranchInputs";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { consumePendingRepo } from "@/lib/pending-repo";
 import { extractRepoName } from "@/lib/utils";
+
+const DRAFT_KEY = "falconcloud:deploy-new-draft";
+
+function extractGithubSlug(url: string): string | null {
+  const match = url.trim().match(/^https?:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i);
+  return match ? match[1] : null;
+}
 
 export default function NewDeployPage() {
   const router = useRouter();
@@ -44,14 +41,12 @@ export default function NewDeployPage() {
   const [outputDir, setOutputDir] = useState("dist");
 
   const [githubToken, setGithubToken] = useState("");
-  const [showGithubToken, setShowGithubToken] = useState(false);
-  const [showPrivateAuth, setShowPrivateAuth] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [connectedRepos, setConnectedRepos] = useState<ConnectedRepoOption[]>([]);
   const [branches, setBranches] = useState<string[]>([]);
   const draftHydratedRef = useRef(false);
 
-  const [envMode, setEnvMode] = useState<"raw" | "table">("raw");
+  const [envMode, setEnvMode] = useState<"raw" | "table">("table");
   const [rawEnv, setRawEnv] = useState("");
   const [envRows, setEnvRows] = useState<EnvRow[]>([{ key: "", value: "" }]);
   const [revealEnv, setRevealEnv] = useState(false);
@@ -64,7 +59,7 @@ export default function NewDeployPage() {
       setProjectName(extractRepoName(pending));
     } else {
       try {
-        const saved = localStorage.getItem("falconcloud:deploy-new-draft");
+        const saved = localStorage.getItem(DRAFT_KEY);
         if (saved) {
           const parsed = JSON.parse(saved) as Partial<{
             repoUrl: string;
@@ -110,7 +105,7 @@ export default function NewDeployPage() {
     if (!draftHydratedRef.current) return;
     try {
       localStorage.setItem(
-        "falconcloud:deploy-new-draft",
+        DRAFT_KEY,
         JSON.stringify({
           repoUrl,
           branch,
@@ -148,7 +143,7 @@ export default function NewDeployPage() {
         signal: controller.signal,
       })
         .then((r) => r.json())
-        .then((d: { ok?: boolean; branches?: string[]; defaultBranch?: string }) => {
+        .then((d: { ok?: boolean; branches?: string[] }) => {
           if (d.ok && Array.isArray(d.branches)) {
             setBranches(d.branches);
           }
@@ -168,6 +163,7 @@ export default function NewDeployPage() {
   }, [envMode, rawEnv, envRows]);
 
   const envScan = useMemo(() => scanEnvVariables(effectiveEnvEntries), [effectiveEnvEntries]);
+  const repoSlug = useMemo(() => extractGithubSlug(repoUrl), [repoUrl]);
 
   const handleSyncMode = (nextMode: "raw" | "table") => {
     if (nextMode === "raw") {
@@ -225,7 +221,7 @@ export default function NewDeployPage() {
       }
 
       try {
-        localStorage.removeItem("falconcloud:deploy-new-draft");
+        localStorage.removeItem(DRAFT_KEY);
       } catch {
         // ignore storage errors
       }
@@ -239,29 +235,39 @@ export default function NewDeployPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Deploy a GitHub Repository On-Chain</h1>
-        <p className="text-sm text-muted-foreground">
-          Paste any public or private GitHub repo, add optional encrypted{" "}
-          <code className="rounded bg-muted px-1 py-0.5 text-xs">.env</code> variables, and launch.
-          Stack &amp; static export are handled automatically during build.
-        </p>
-      </div>
-
+    <div className="mx-auto max-w-2xl">
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <GitBranchGlassIcon className="size-4 text-primary" />
-            1. Repository &amp; Build Settings
-          </CardTitle>
-          <CardDescription>
-            Supports Next.js (static export), Vite, Astro, CRA, and Static HTML.
-          </CardDescription>
+        <CardHeader className="space-y-4 pb-4">
+          <CardTitle className="text-2xl font-bold tracking-tight">New Project</CardTitle>
+
+          {repoSlug ? (
+            <div className="rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
+              <p className="text-xs text-muted-foreground">Importing from GitHub</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span className="flex items-center gap-2 font-medium text-foreground">
+                  <svg viewBox="0 0 24 24" className="size-4 fill-current" aria-hidden="true">
+                    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+                  </svg>
+                  <span className="font-mono text-xs sm:text-sm">{repoSlug}</span>
+                </span>
+                <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+                  <GitBranchGlassIcon className="size-3.5" />
+                  {branch || "main"}
+                </span>
+                <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+                  <FolderGit2GlassIcon className="size-3.5" />
+                  {rootDir || "."}
+                </span>
+              </div>
+            </div>
+          ) : null}
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="repo-url">GitHub Repository URL</Label>
+
+        <CardContent className="space-y-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="repo-url" className="text-xs text-muted-foreground">
+              GitHub Repository URL
+            </Label>
             <RepoUrlCombobox
               value={repoUrl}
               onChange={handleRepoUrlChange}
@@ -274,9 +280,11 @@ export default function NewDeployPage() {
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="project-name">Project Name</Label>
+              <Label htmlFor="project-name" className="text-xs text-muted-foreground">
+                Project Name
+              </Label>
               <Input
                 id="project-name"
                 value={projectName}
@@ -284,156 +292,63 @@ export default function NewDeployPage() {
                 placeholder="my-icp-app"
               />
             </div>
+
             <div className="space-y-1.5">
-              <Label htmlFor="branch">Branch</Label>
+              <Label htmlFor="branch" className="text-xs text-muted-foreground">
+                Branch
+              </Label>
               <BranchCombobox value={branch} onChange={setBranch} branches={branches} />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="root-dir">Root Directory</Label>
-              <div className="relative">
-                <FolderGit2GlassIcon className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-                <Input
-                  id="root-dir"
-                  value={rootDir}
-                  onChange={(e) => setRootDir(e.target.value)}
-                  placeholder="."
-                  className="pl-8 font-mono text-xs"
-                />
-              </div>
-            </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="install-cmd">Install Command</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="root-dir" className="text-xs text-muted-foreground">
+              Root Directory
+            </Label>
+            <div className="relative">
+              <FolderGit2GlassIcon className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
               <Input
-                id="install-cmd"
-                value={installCmd}
-                onChange={(e) => setInstallCmd(e.target.value)}
-                className="font-mono text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="build-cmd">Build Command</Label>
-              <Input
-                id="build-cmd"
-                value={buildCmd}
-                onChange={(e) => setBuildCmd(e.target.value)}
-                className="font-mono text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="output-dir">Output Directory</Label>
-              <Input
-                id="output-dir"
-                value={outputDir}
-                onChange={(e) => setOutputDir(e.target.value)}
-                className="font-mono text-xs"
+                id="root-dir"
+                value={rootDir}
+                onChange={(e) => setRootDir(e.target.value)}
+                placeholder="./"
+                className="pl-8 font-mono text-xs"
               />
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs">
-                <LockGlassIcon className="size-3.5 text-primary" />
-                <span className="font-medium">GitHub Access:</span>
-                {githubToken.trim() ? (
-                  <Badge variant="default" className="h-5 text-[10px]">
-                    Token Provided
-                  </Badge>
-                ) : githubConnected ? (
-                  <Badge variant="secondary" className="h-5 text-[10px] text-success">
-                    GitHub Connected (Private Repos Ready)
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="h-5 text-[10px]">
-                    Public Repos
-                  </Badge>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-[11px]"
-                onClick={() => setShowPrivateAuth((v) => !v)}
-              >
-                {showPrivateAuth
-                  ? "Hide Token"
-                  : githubToken.trim()
-                    ? "Edit Token"
-                    : "Use a token instead"}
-              </Button>
-            </div>
+          <div className="space-y-3 pt-1">
+            <BuildSettingsAccordion
+              installCmd={installCmd}
+              setInstallCmd={setInstallCmd}
+              buildCmd={buildCmd}
+              setBuildCmd={setBuildCmd}
+              outputDir={outputDir}
+              setOutputDir={setOutputDir}
+              githubConnected={githubConnected}
+              githubToken={githubToken}
+              setGithubToken={setGithubToken}
+            />
 
-            {showPrivateAuth ? (
-              <div className="flex items-center gap-2 pt-1">
-                <div className="relative flex-1">
-                  <Input
-                    id="github-token"
-                    type={showGithubToken ? "text" : "password"}
-                    value={githubToken}
-                    onChange={(e) => setGithubToken(e.target.value)}
-                    placeholder="ghp_... or github_pat_... (used for this deploy only)"
-                    className="h-8 pr-8 font-mono text-xs"
-                  />
-                  <button
-                    type="button"
-                    aria-label={showGithubToken ? "Hide token" : "Show token"}
-                    onClick={() => setShowGithubToken((v) => !v)}
-                    className="absolute right-2.5 top-2 text-muted-foreground hover:text-foreground"
-                  >
-                    {showGithubToken ? (
-                      <EyeOffGlassIcon className="size-3.5" />
-                    ) : (
-                      <EyeGlassIcon className="size-3.5" />
-                    )}
-                  </button>
-                </div>
-                {githubToken.trim() ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => setGithubToken("")}
-                  >
-                    Clear
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
+            <DeployEnvCard
+              envMode={envMode}
+              rawEnv={rawEnv}
+              setRawEnv={setRawEnv}
+              envRows={envRows}
+              setEnvRows={setEnvRows}
+              revealEnv={revealEnv}
+              setRevealEnv={setRevealEnv}
+              onSyncMode={handleSyncMode}
+              effectiveEnvCount={effectiveEnvEntries.length}
+              hasCriticalLeaks={envScan.hasCriticalLeaks}
+              findings={envScan.findings}
+            />
           </div>
-        </CardContent>
-      </Card>
 
-      <DeployEnvCard
-        envMode={envMode}
-        rawEnv={rawEnv}
-        setRawEnv={setRawEnv}
-        envRows={envRows}
-        setEnvRows={setEnvRows}
-        revealEnv={revealEnv}
-        setRevealEnv={setRevealEnv}
-        onSyncMode={handleSyncMode}
-        effectiveEnvCount={effectiveEnvEntries.length}
-        hasCriticalLeaks={envScan.hasCriticalLeaks}
-        findings={envScan.findings}
-      />
-
-      <Card className="py-0">
-        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-sm">
-            <p className="font-semibold">Ready to build &amp; quote ICP cycles?</p>
-            <p className="text-xs text-muted-foreground">
-              FalconCloud builds your repo first, then shows an exact ICP QR code before uploading
-              on-chain.
-            </p>
-          </div>
           <Button
             type="button"
             size="lg"
+            className="w-full"
             onClick={() => void handleDeploy()}
             disabled={deploying || !repoUrl.trim()}
           >
@@ -443,10 +358,7 @@ export default function NewDeployPage() {
                 Starting Build...
               </>
             ) : (
-              <>
-                <RocketGlassIcon className="size-4" />
-                Deploy On-Chain
-              </>
+              "Deploy"
             )}
           </Button>
         </CardContent>
