@@ -6,6 +6,7 @@ export async function POST(req: Request) {
     const body = (await req.json()) as {
       repoUrl?: string;
       branch?: string;
+      rootDir?: string;
       githubToken?: string;
     };
 
@@ -25,6 +26,7 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         repoUrl: body.repoUrl.trim(),
         branch: body.branch?.trim() || undefined,
+        rootDir: body.rootDir?.trim() || undefined,
         githubToken: body.githubToken?.trim() || getStoredGithubToken(),
       }),
     });

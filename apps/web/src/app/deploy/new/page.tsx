@@ -14,6 +14,7 @@ import {
   RepoUrlCombobox,
   type ConnectedRepoOption,
 } from "@/components/deploy/RepoAndBranchInputs";
+import { FrameworkBadge } from "@/components/framework-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,8 @@ export default function NewDeployPage() {
   const [githubConnected, setGithubConnected] = useState(false);
   const [connectedRepos, setConnectedRepos] = useState<ConnectedRepoOption[]>([]);
   const [branches, setBranches] = useState<string[]>([]);
+  const [detectedFramework, setDetectedFramework] = useState<string | null>(null);
+  const [detectingStack, setDetectingStack] = useState(false);
   const draftHydratedRef = useRef(false);
 
   const [envMode, setEnvMode] = useState<"raw" | "table">("table");
@@ -69,6 +72,7 @@ export default function NewDeployPage() {
             installCmd: string;
             buildCmd: string;
             outputDir: string;
+            detectedFramework: string | null;
             envMode: "raw" | "table";
             rawEnv: string;
             envRows: EnvRow[];
@@ -80,6 +84,7 @@ export default function NewDeployPage() {
           if (typeof parsed.installCmd === "string") setInstallCmd(parsed.installCmd);
           if (typeof parsed.buildCmd === "string") setBuildCmd(parsed.buildCmd);
           if (typeof parsed.outputDir === "string") setOutputDir(parsed.outputDir);
+          if (typeof parsed.detectedFramework === "string") setDetectedFramework(parsed.detectedFramework);
           if (parsed.envMode === "raw" || parsed.envMode === "table") setEnvMode(parsed.envMode);
           if (typeof parsed.rawEnv === "string") setRawEnv(parsed.rawEnv);
           if (Array.isArray(parsed.envRows) && parsed.envRows.length > 0) setEnvRows(parsed.envRows);
@@ -114,6 +119,7 @@ export default function NewDeployPage() {
           installCmd,
           buildCmd,
           outputDir,
+          detectedFramework,
           envMode,
           rawEnv,
           envRows,
@@ -122,40 +128,67 @@ export default function NewDeployPage() {
     } catch {
       // ignore storage quota errors
     }
-  }, [repoUrl, branch, rootDir, projectName, installCmd, buildCmd, outputDir, envMode, rawEnv, envRows]);
+  }, [repoUrl, branch, rootDir, projectName, installCmd, buildCmd, outputDir, detectedFramework, envMode, rawEnv, envRows]);
 
   useEffect(() => {
     const trimmed = repoUrl.trim();
     if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(\.git)?\/?$/i.test(trimmed)) {
       setBranches([]);
+      setDetectedFramework(null);
       return;
     }
 
     const controller = new AbortController();
     const timer = setTimeout(() => {
+      setDetectingStack(true);
       void fetch("/api/github/inspect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           repoUrl: trimmed,
+          branch: branch.trim() || undefined,
+          rootDir: rootDir.trim() || ".",
           githubToken: githubToken.trim() || undefined,
         }),
         signal: controller.signal,
       })
         .then((r) => r.json())
-        .then((d: { ok?: boolean; branches?: string[] }) => {
-          if (d.ok && Array.isArray(d.branches)) {
-            setBranches(d.branches);
+        .then(
+          (d: {
+            ok?: boolean;
+            branches?: string[];
+            detectedStack?: {
+              framework?: string;
+              installCmd?: string;
+              buildCmd?: string;
+              outputDir?: string;
+            } | null;
+          }) => {
+            if (d.ok && Array.isArray(d.branches)) {
+              setBranches(d.branches);
+            }
+            if (d.ok && d.detectedStack) {
+              if (d.detectedStack.framework) setDetectedFramework(d.detectedStack.framework);
+              if (typeof d.detectedStack.installCmd === "string") setInstallCmd(d.detectedStack.installCmd);
+              if (typeof d.detectedStack.buildCmd === "string") setBuildCmd(d.detectedStack.buildCmd);
+              if (typeof d.detectedStack.outputDir === "string") setOutputDir(d.detectedStack.outputDir);
+            } else if (d.ok) {
+              setDetectedFramework(null);
+            }
           }
-        })
-        .catch(() => undefined);
-    }, 500);
+        )
+        .catch(() => undefined)
+        .finally(() => {
+          if (!controller.signal.aborted) setDetectingStack(false);
+        });
+    }, 450);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
+      setDetectingStack(false);
     };
-  }, [repoUrl, githubToken]);
+  }, [repoUrl, branch, rootDir, githubToken]);
 
   const effectiveEnvEntries = useMemo(() => {
     if (envMode === "raw") return parseEnvText(rawEnv);
@@ -301,19 +334,40 @@ export default function NewDeployPage() {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="root-dir" className="text-xs text-muted-foreground">
-              Root Directory
-            </Label>
-            <div className="relative">
-              <FolderGit2GlassIcon className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-              <Input
-                id="root-dir"
-                value={rootDir}
-                onChange={(e) => setRootDir(e.target.value)}
-                placeholder="./"
-                className="pl-8 font-mono text-xs"
-              />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="root-dir" className="text-xs text-muted-foreground">
+                Root Directory
+              </Label>
+              <div className="relative">
+                <FolderGit2GlassIcon className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+                <Input
+                  id="root-dir"
+                  value={rootDir}
+                  onChange={(e) => setRootDir(e.target.value)}
+                  placeholder="./"
+                  className="pl-8 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">Framework Preset</Label>
+              <div className="flex h-9 items-center justify-between rounded-lg border border-input bg-background/60 px-3">
+                {detectingStack ? (
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Spinner className="size-3.5" />
+                    Detecting...
+                  </span>
+                ) : detectedFramework ? (
+                  <FrameworkBadge
+                    framework={detectedFramework === "static" ? "static-html" : detectedFramework}
+                    className="bg-transparent px-0 text-xs"
+                  />
+                ) : (
+                  <span className="text-xs text-muted-foreground">Auto-detect</span>
+                )}
+              </div>
             </div>
           </div>
 

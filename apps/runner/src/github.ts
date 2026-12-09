@@ -1,14 +1,21 @@
 import { execFileSync } from "node:child_process";
+import {
+  FRAMEWORKS,
+  getBuildCmd,
+  getInstallCmd,
+  type PackageManagerType,
+} from "@falconcloud/stack-detector";
 import { buildAuthenticatedUrl, normalizeRepoInput, resolveGithubToken } from "./git.js";
 
 export async function handleGithubInspect(body: {
   repoUrl?: string;
   branch?: string;
+  rootDir?: string;
   githubToken?: string;
 }) {
   if (!body.repoUrl) throw new Error("repoUrl is required");
-  const normalized = normalizeRepoInput(body.repoUrl, body.branch);
-  const { repoUrl } = normalized;
+  const normalized = normalizeRepoInput(body.repoUrl, body.branch, body.rootDir);
+  const { repoUrl, rootDir } = normalized;
   let branch = normalized.branch;
   const token = resolveGithubToken(repoUrl, body.githubToken);
 
@@ -65,12 +72,14 @@ export async function handleGithubInspect(body: {
     }
     if (branch && !branches.includes(branch)) branches.unshift(branch);
 
+    const rootFiles = new Set<string>();
     const dirSet = new Set<string>();
     const monorepoParents: string[] = [];
     if (contentsRes.ok) {
       const cJson = (await contentsRes.json()) as Array<{ name: string; type: string }>;
       if (Array.isArray(cJson)) {
         for (const item of cJson) {
+          if (item.type === "file") rootFiles.add(item.name);
           if (item.type === "dir") {
             dirSet.add(item.name);
             if (item.name === "apps" || item.name === "packages") {
@@ -80,6 +89,38 @@ export async function handleGithubInspect(body: {
         }
       }
     }
+
+    const targetFiles = new Set<string>();
+    if (rootDir === ".") {
+      for (const f of rootFiles) targetFiles.add(f);
+    } else {
+      try {
+        const subContentsRes = await fetch(
+          `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURI(rootDir)}?ref=${encodeURIComponent(branch)}`,
+          { headers, signal: AbortSignal.timeout(5000) }
+        );
+        if (subContentsRes.ok) {
+          const sJson = (await subContentsRes.json()) as Array<{ name: string; type: string }>;
+          if (Array.isArray(sJson)) {
+            for (const item of sJson) {
+              if (item.type === "file") targetFiles.add(item.name);
+            }
+          }
+        }
+      } catch {
+        // ignore subdir fetch errors
+      }
+    }
+
+    const detectedStack = await detectStackFromGithubFiles({
+      owner,
+      repo,
+      branch,
+      rootDir,
+      targetFiles,
+      rootFiles,
+      headers,
+    });
 
     if (monorepoParents.length > 0) {
       await Promise.all(
@@ -113,6 +154,7 @@ export async function handleGithubInspect(body: {
       branches,
       directories: Array.from(dirSet).sort((a, b) => a.localeCompare(b)),
       suggestedRootDir: normalized.rootDir !== "." ? normalized.rootDir : undefined,
+      detectedStack,
     };
   }
 
@@ -214,4 +256,92 @@ export async function handleGithubRepos(body: { githubToken?: string }) {
       description: r.description,
     })),
   };
+}
+
+function detectPmFromFiles(targetFiles: Set<string>, rootFiles: Set<string>): PackageManagerType {
+  const has = (f: string) => targetFiles.has(f) || rootFiles.has(f);
+  if (has("pnpm-lock.yaml")) return "pnpm";
+  if (has("yarn.lock")) return "yarn";
+  if (has("bun.lock") || has("bun.lockb")) return "bun";
+  if (has("package-lock.json") || targetFiles.has("package.json")) return "npm";
+  return "none";
+}
+
+async function detectStackFromGithubFiles(opts: {
+  owner: string;
+  repo: string;
+  branch: string;
+  rootDir: string;
+  targetFiles: Set<string>;
+  rootFiles: Set<string>;
+  headers: Record<string, string>;
+}) {
+  const { owner, repo, branch, rootDir, targetFiles, rootFiles, headers } = opts;
+  if (targetFiles.size === 0) return null;
+
+  const pm = detectPmFromFiles(targetFiles, rootFiles);
+  const installCmd = getInstallCmd(pm);
+  const buildCmd = getBuildCmd(pm, true) || "npm run build";
+
+  for (const fw of FRAMEWORKS) {
+    if (fw.configFiles.some((c) => targetFiles.has(c))) {
+      return {
+        framework: fw.id,
+        frameworkLabel: fw.label,
+        packageManager: pm === "none" ? "npm" : pm,
+        installCmd: installCmd || "npm install",
+        buildCmd,
+        outputDir: fw.outputDir,
+      };
+    }
+  }
+
+  if (targetFiles.has("package.json")) {
+    try {
+      const pkgPath = rootDir === "." ? "package.json" : `${rootDir}/package.json`;
+      const pkgRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURI(pkgPath)}?ref=${encodeURIComponent(branch)}`,
+        {
+          headers: { ...headers, Accept: "application/vnd.github.raw+json" },
+          signal: AbortSignal.timeout(4000),
+        }
+      );
+      if (pkgRes.ok) {
+        const pkg = (await pkgRes.json()) as {
+          dependencies?: Record<string, string>;
+          devDependencies?: Record<string, string>;
+          scripts?: Record<string, string>;
+        };
+        const allDeps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+        const hasBuild = Boolean(pkg.scripts?.build);
+        for (const fw of FRAMEWORKS) {
+          if (fw.dependencies.some((d) => d in allDeps)) {
+            return {
+              framework: fw.id,
+              frameworkLabel: fw.label,
+              packageManager: pm,
+              installCmd,
+              buildCmd: getBuildCmd(pm, hasBuild) || buildCmd,
+              outputDir: fw.outputDir,
+            };
+          }
+        }
+      }
+    } catch {
+      // ignore package.json fetch errors
+    }
+  }
+
+  if (targetFiles.has("index.html")) {
+    return {
+      framework: "static",
+      frameworkLabel: "Static HTML",
+      packageManager: pm,
+      installCmd: "",
+      buildCmd: "",
+      outputDir: ".",
+    };
+  }
+
+  return null;
 }
