@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   deployments,
+  desc,
   encryptSecret,
   envVars,
   eq,
@@ -15,6 +16,17 @@ import {
   getStoredGithubToken,
 } from "@/lib/server";
 import { extractRepoName, slugify } from "@/lib/utils";
+
+const ACTIVE_BUILD_STATUSES = new Set([
+  "queued",
+  "cloning",
+  "installing",
+  "building",
+]);
+
+function normalizeRepoKey(url: string): string {
+  return url.trim().replace(/\/+$/, "").replace(/\.git$/i, "").toLowerCase();
+}
 
 export async function POST(req: Request) {
   try {
@@ -40,55 +52,106 @@ export async function POST(req: Request) {
 
     const { db } = getDb();
     const now = new Date();
-    const derivedName = body.name?.trim() || extractRepoName(repoUrl);
-    const baseSlug = slugify(derivedName) || "project";
-    const existingSlug = db
-      .select({ id: projects.id })
-      .from(projects)
-      .where(eq(projects.slug, baseSlug))
-      .get();
-
-    const projectId = generateId("prj");
-    const slug = existingSlug ? `${baseSlug}-${projectId.slice(-4)}` : baseSlug;
     const branch = body.branch?.trim() || "main";
     const rootDir = body.rootDir?.trim() || ".";
     const installCmd = body.installCmd?.trim() || "npm install";
     const buildCmd = body.buildCmd?.trim() || "npm run build";
     const outputDir = body.outputDir?.trim() || "dist";
 
-    db.insert(projects)
-      .values({
-        id: projectId,
-        name: derivedName,
-        slug,
-        repoUrl,
-        branch,
-        rootDir,
-        framework: "unknown",
-        packageManager: "npm",
-        installCmd,
-        buildCmd,
-        outputDir,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .run();
+    // Prevent duplicate projects for the same repository URL
+    const targetKey = normalizeRepoKey(repoUrl);
+    const existingProject = db
+      .select()
+      .from(projects)
+      .all()
+      .find((p) => normalizeRepoKey(p.repoUrl) === targetKey);
+
+    let projectId: string;
+    let projectName: string;
+
+    if (existingProject) {
+      projectId = existingProject.id;
+      projectName = body.name?.trim() || existingProject.name;
+
+      // Return active build deployment if one is already running (idempotent double-click guard)
+      const latestDep = db
+        .select()
+        .from(deployments)
+        .where(eq(deployments.projectId, projectId))
+        .orderBy(desc(deployments.createdAt))
+        .limit(1)
+        .get();
+      if (latestDep && ACTIVE_BUILD_STATUSES.has(latestDep.status)) {
+        return NextResponse.json(
+          { ok: true, projectId, deploymentId: latestDep.id, reused: true },
+          { status: 200 }
+        );
+      }
+
+      db.update(projects)
+        .set({
+          name: projectName,
+          branch,
+          rootDir,
+          installCmd,
+          buildCmd,
+          outputDir,
+          updatedAt: now,
+        })
+        .where(eq(projects.id, projectId))
+        .run();
+    } else {
+      projectName = body.name?.trim() || extractRepoName(repoUrl);
+      const baseSlug = slugify(projectName) || "project";
+      const existingSlug = db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(eq(projects.slug, baseSlug))
+        .get();
+
+      projectId = generateId("prj");
+      const slug = existingSlug ? `${baseSlug}-${projectId.slice(-4)}` : baseSlug;
+
+      db.insert(projects)
+        .values({
+          id: projectId,
+          name: projectName,
+          slug,
+          repoUrl,
+          branch,
+          rootDir,
+          framework: "unknown",
+          packageManager: "npm",
+          installCmd,
+          buildCmd,
+          outputDir,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+    }
 
     const cleanEnvEntries = (body.envEntries ?? []).filter(
       (e) => e.key.trim().length > 0
     );
-    for (const entry of cleanEnvEntries) {
-      const key = entry.key.trim();
-      db.insert(envVars)
-        .values({
-          id: generateId("env"),
-          projectId,
-          key,
-          valueEncrypted: encryptSecret(entry.value),
-          isPublicPrefix: key.startsWith("NEXT_PUBLIC_") || key.startsWith("VITE_") || key.startsWith("PUBLIC_"),
-          updatedAt: now,
-        })
-        .run();
+    if (cleanEnvEntries.length > 0) {
+      db.delete(envVars).where(eq(envVars.projectId, projectId)).run();
+      for (const entry of cleanEnvEntries) {
+        const key = entry.key.trim();
+        db.insert(envVars)
+          .values({
+            id: generateId("env"),
+            projectId,
+            key,
+            valueEncrypted: encryptSecret(entry.value),
+            isPublicPrefix:
+              key.startsWith("NEXT_PUBLIC_") ||
+              key.startsWith("VITE_") ||
+              key.startsWith("PUBLIC_"),
+            updatedAt: now,
+          })
+          .run();
+      }
     }
 
     const deploymentId = generateId("dep");
@@ -114,7 +177,7 @@ export async function POST(req: Request) {
       deploymentId,
       phase: "queued",
       level: "info",
-      message: `Deployment ${deploymentId} queued for ${derivedName} (${repoUrl}@${branch}).`,
+      message: `Deployment ${deploymentId} queued for ${projectName} (${repoUrl}@${branch}).`,
     });
 
     const op = getOperatorSettings();

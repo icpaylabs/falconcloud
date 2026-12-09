@@ -52,6 +52,7 @@ export async function GET(
 
   const encoder = new TextEncoder();
   let lastSeq = Number.isFinite(afterSeqParam) ? afterSeqParam : 0;
+  let lastStatus = "";
   let closed = false;
 
   const stream = new ReadableStream({
@@ -86,7 +87,10 @@ export async function GET(
           .get();
 
         if (dep) {
-          sendEvent("status", { status: dep.status });
+          if (dep.status !== lastStatus) {
+            lastStatus = dep.status;
+            sendEvent("status", { status: dep.status });
+          }
           if (TERMINAL_STATUSES.has(dep.status) && rows.length === 0) {
             clearInterval(timer);
             closed = true;
