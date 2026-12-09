@@ -119,6 +119,25 @@ describe("detectStack", () => {
     expect(result.outputDir).toBe(".");
     expect(result.isStaticCompatible).toBe(true);
   });
+
+  it("detects Vite and Next.js from config files (vite.config.ts / next.config.ts)", () => {
+    const viteDir = createTempProject({
+      "package.json": JSON.stringify({ name: "vite-config-only", scripts: { build: "vite build" } }),
+      "vite.config.ts": "export default {};\n",
+    });
+    const viteResult = detectStack(viteDir);
+    expect(viteResult.framework).toBe("vite");
+    expect(viteResult.outputDir).toBe("dist");
+
+    const nextDir = createTempProject({
+      "package.json": JSON.stringify({ name: "next-config-only", scripts: { build: "next build" } }),
+      "next.config.ts": `export default { output: "export" };\n`,
+    });
+    const nextResult = detectStack(nextDir);
+    expect(nextResult.framework).toBe("nextjs");
+    expect(nextResult.outputDir).toBe("out");
+    expect(nextResult.hasNextStaticExport).toBe(true);
+  });
 });
 
 describe("envScanner", () => {
