@@ -4,7 +4,7 @@ import * as React from "react"
 import { motion, useReducedMotion } from "motion/react"
 import { Icon } from "@/components/ui/icon"
 import { CopyGlassIcon, CheckGlassOutlineIcon } from "@thesvg/ui-react"
-import { toast } from "@/components/ui/toast"
+import { toast } from "@/components/ui/sonner"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/ui/utils"
 import { safeCopyToClipboard } from "@/lib/utils"
@@ -94,10 +94,7 @@ export function CopyButton({
       onCopySuccess?.()
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.add({
-        title: "Failed to copy",
-        type: "error",
-      })
+      toast.error("Failed to copy")
     }
   }
 
