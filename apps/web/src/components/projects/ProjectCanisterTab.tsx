@@ -2,8 +2,6 @@
 
 import {
   CpuGlassIcon,
-  PauseGlassIcon,
-  PlayGlassIcon,
   PlusGlassIcon,
   RefreshCwGlassIcon,
   TrashGlassIcon,
@@ -28,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { formatCycles, parseSafeBigInt } from "@/lib/utils";
 import type {
   CanisterManageAction,
@@ -150,47 +149,47 @@ export function ProjectCanisterTab({
 
                   <Separator />
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        onConfirm({
-                          title: `Pause Canister ${c.canisterId}?`,
-                          description:
-                            "Stopping the canister pauses live HTTP traffic until you resume it. Your stored assets and cycles remain intact.",
-                          confirmLabel: "Pause Canister",
-                          destructive: false,
-                          onConfirm: () => onAction(c.canisterId, "stop"),
-                        })
-                      }
-                    >
-                      <PauseGlassIcon className="size-3.5" />
-                      Pause Canister
-                    </Button>
-                    <Button
-                      variant={rt?.status.toLowerCase() === "stopped" ? "default" : "secondary"}
-                      size="sm"
-                      disabled={busy}
-                      onClick={() =>
-                        onConfirm({
-                          title: `Resume Canister ${c.canisterId}?`,
-                          description:
-                            "Starts the ICP Asset Canister so it resumes serving live HTTPS traffic.",
-                          confirmLabel: "Resume Canister",
-                          destructive: false,
-                          onConfirm: () => onAction(c.canisterId, "start"),
-                        })
-                      }
-                    >
-                      {activeAction === `canister:${c.canisterId}:start` ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <PlayGlassIcon className="size-3.5" />
-                      )}
-                      Resume Canister
-                    </Button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {(() => {
+                      const isStopped = rt?.status?.toLowerCase() === "stopped";
+                      const isToggling =
+                        activeAction === `canister:${c.canisterId}:stop` ||
+                        activeAction === `canister:${c.canisterId}:start`;
+                      return (
+                        <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3 py-1.5">
+                          <Switch
+                            checked={!isStopped}
+                            disabled={busy}
+                            aria-label={isStopped ? "Resume canister traffic" : "Pause canister traffic"}
+                            onCheckedChange={(checked) => {
+                              if (checked && !isStopped) return;
+                              if (!checked && isStopped) return;
+                              onConfirm({
+                                title: checked
+                                  ? `Resume Canister ${c.canisterId}?`
+                                  : `Pause Canister ${c.canisterId}?`,
+                                description: checked
+                                  ? "Starts the ICP Asset Canister so it resumes serving live HTTPS traffic."
+                                  : "Stopping the canister pauses live HTTP traffic until you resume it. Your stored assets and cycles remain intact.",
+                                confirmLabel: checked ? "Resume Canister" : "Pause Canister",
+                                destructive: false,
+                                onConfirm: () =>
+                                  onAction(c.canisterId, checked ? "start" : "stop"),
+                              });
+                            }}
+                          />
+                          <div className="flex items-center gap-1.5 text-xs">
+                            {isToggling ? <Spinner className="size-3.5" /> : null}
+                            <span className="font-medium">
+                              {isStopped ? "Paused" : "Running"}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground">
+                              {isStopped ? "(Traffic stopped)" : "(Serving traffic)"}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="ml-auto flex items-center gap-2">
                       <Input
