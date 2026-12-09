@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   EyeGlassIcon,
   EyeOffGlassIcon,
@@ -12,6 +12,11 @@ import {
 } from "@thesvg/ui-react";
 import { parseEnvText, scanEnvVariables } from "@falconcloud/stack-detector/env";
 import { DeployEnvCard, type EnvRow } from "@/components/deploy/DeployEnvCard";
+import {
+  BranchCombobox,
+  RepoUrlCombobox,
+  type ConnectedRepoOption,
+} from "@/components/deploy/RepoAndBranchInputs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +47,9 @@ export default function NewDeployPage() {
   const [showGithubToken, setShowGithubToken] = useState(false);
   const [showPrivateAuth, setShowPrivateAuth] = useState(false);
   const [githubConnected, setGithubConnected] = useState(false);
+  const [connectedRepos, setConnectedRepos] = useState<ConnectedRepoOption[]>([]);
+  const [branches, setBranches] = useState<string[]>([]);
+  const draftHydratedRef = useRef(false);
 
   const [envMode, setEnvMode] = useState<"raw" | "table">("raw");
   const [rawEnv, setRawEnv] = useState("");
@@ -54,14 +62,105 @@ export default function NewDeployPage() {
     if (pending) {
       setRepoUrl(pending);
       setProjectName(extractRepoName(pending));
+    } else {
+      try {
+        const saved = localStorage.getItem("falconcloud:deploy-new-draft");
+        if (saved) {
+          const parsed = JSON.parse(saved) as Partial<{
+            repoUrl: string;
+            branch: string;
+            rootDir: string;
+            projectName: string;
+            installCmd: string;
+            buildCmd: string;
+            outputDir: string;
+            envMode: "raw" | "table";
+            rawEnv: string;
+            envRows: EnvRow[];
+          }>;
+          if (typeof parsed.repoUrl === "string") setRepoUrl(parsed.repoUrl);
+          if (typeof parsed.branch === "string") setBranch(parsed.branch);
+          if (typeof parsed.rootDir === "string") setRootDir(parsed.rootDir);
+          if (typeof parsed.projectName === "string") setProjectName(parsed.projectName);
+          if (typeof parsed.installCmd === "string") setInstallCmd(parsed.installCmd);
+          if (typeof parsed.buildCmd === "string") setBuildCmd(parsed.buildCmd);
+          if (typeof parsed.outputDir === "string") setOutputDir(parsed.outputDir);
+          if (parsed.envMode === "raw" || parsed.envMode === "table") setEnvMode(parsed.envMode);
+          if (typeof parsed.rawEnv === "string") setRawEnv(parsed.rawEnv);
+          if (Array.isArray(parsed.envRows) && parsed.envRows.length > 0) setEnvRows(parsed.envRows);
+        }
+      } catch {
+        // ignore invalid draft storage
+      }
     }
-    void fetch("/api/settings")
+    draftHydratedRef.current = true;
+
+    void fetch("/api/github/connection")
       .then((r) => r.json())
-      .then((d: { ok?: boolean; githubConnected?: boolean }) => {
-        if (d.ok) setGithubConnected(Boolean(d.githubConnected));
+      .then((d: { ok?: boolean; connected?: boolean; repos?: ConnectedRepoOption[] }) => {
+        if (d.ok) {
+          setGithubConnected(Boolean(d.connected));
+          if (Array.isArray(d.repos)) setConnectedRepos(d.repos);
+        }
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+    try {
+      localStorage.setItem(
+        "falconcloud:deploy-new-draft",
+        JSON.stringify({
+          repoUrl,
+          branch,
+          rootDir,
+          projectName,
+          installCmd,
+          buildCmd,
+          outputDir,
+          envMode,
+          rawEnv,
+          envRows,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [repoUrl, branch, rootDir, projectName, installCmd, buildCmd, outputDir, envMode, rawEnv, envRows]);
+
+  useEffect(() => {
+    const trimmed = repoUrl.trim();
+    if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(\.git)?\/?$/i.test(trimmed)) {
+      setBranches([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void fetch("/api/github/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          repoUrl: trimmed,
+          githubToken: githubToken.trim() || undefined,
+        }),
+        signal: controller.signal,
+      })
+        .then((r) => r.json())
+        .then((d: { ok?: boolean; branches?: string[]; defaultBranch?: string }) => {
+          if (d.ok && Array.isArray(d.branches)) {
+            setBranches(d.branches);
+          }
+        })
+        .catch(() => undefined);
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [repoUrl, githubToken]);
 
   const effectiveEnvEntries = useMemo(() => {
     if (envMode === "raw") return parseEnvText(rawEnv);
@@ -125,6 +224,11 @@ export default function NewDeployPage() {
         throw new Error(data.error ?? "Failed to start deployment");
       }
 
+      try {
+        localStorage.removeItem("falconcloud:deploy-new-draft");
+      } catch {
+        // ignore storage errors
+      }
       toast.success("Build started! Streaming live logs...");
       router.push(`/deployments/${data.deploymentId}`);
       return;
@@ -158,12 +262,15 @@ export default function NewDeployPage() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="repo-url">GitHub Repository URL</Label>
-            <Input
-              id="repo-url"
+            <RepoUrlCombobox
               value={repoUrl}
-              onChange={(e) => handleRepoUrlChange(e.target.value)}
-              placeholder="https://github.com/owner/repo"
-              className="font-mono text-xs"
+              onChange={handleRepoUrlChange}
+              repos={connectedRepos}
+              onSelectRepo={(repo) => {
+                setRepoUrl(repo.htmlUrl);
+                setProjectName(repo.name);
+                if (repo.defaultBranch) setBranch(repo.defaultBranch);
+              }}
             />
           </div>
 
@@ -179,13 +286,7 @@ export default function NewDeployPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="branch">Branch</Label>
-              <Input
-                id="branch"
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-                placeholder="main"
-                className="font-mono text-xs"
-              />
+              <BranchCombobox value={branch} onChange={setBranch} branches={branches} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="root-dir">Root Directory</Label>

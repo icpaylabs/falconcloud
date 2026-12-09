@@ -73,19 +73,16 @@ export function DeployEnvCard({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="icon"
+                className="size-8"
+                aria-label={revealEnv ? "Hide secrets" : "Show secrets"}
+                title={revealEnv ? "Hide secrets" : "Show secrets"}
                 onClick={() => setRevealEnv((v) => !v)}
               >
                 {revealEnv ? (
-                  <>
-                    <EyeOffGlassIcon className="size-3.5" />
-                    Hide Secrets
-                  </>
+                  <EyeOffGlassIcon className="size-3.5" />
                 ) : (
-                  <>
-                    <EyeGlassIcon className="size-3.5" />
-                    Show Secrets
-                  </>
+                  <EyeGlassIcon className="size-3.5" />
                 )}
               </Button>
               <TabsList>
