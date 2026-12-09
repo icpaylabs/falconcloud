@@ -127,7 +127,7 @@ export async function sendLog(
   entry.callbackBaseUrl = callbackBaseUrl;
   entry.events.push({ phase, level, message: cleanMessage, status });
 
-  if (status || entry.events.length >= 25) {
+  if (status || entry.events.length >= 100) {
     await flushLogBatch(deploymentId);
     if (status === "failed" || status === "cancelled" || status === "live") {
       logBatchMap.delete(deploymentId);
@@ -138,6 +138,6 @@ export async function sendLog(
   if (!entry.timer) {
     entry.timer = setTimeout(() => {
       void flushLogBatch(deploymentId);
-    }, 300);
+    }, 1000);
   }
 }
