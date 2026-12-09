@@ -279,15 +279,7 @@ export function GitHubConnectPicker({
                 type="button"
                 size="sm"
                 disabled={busy}
-                onClick={() => {
-                  if (oauthConfigured) {
-                    window.location.assign(
-                      `/api/github/oauth/start?returnTo=${encodeURIComponent(returnTo)}`
-                    );
-                  } else {
-                    setShowTokenForm((v) => !v);
-                  }
-                }}
+                onClick={() => setShowTokenForm((v) => !v)}
               >
                 <KeyGlassIcon className="size-3.5" />
                 Connect GitHub
@@ -303,25 +295,15 @@ export function GitHubConnectPicker({
             <div className="space-y-2.5 rounded-lg border border-border bg-background/60 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium">Authorize GitHub Access</p>
-                <div className="flex items-center gap-3">
-                  {oauthConfigured ? (
-                    <a
-                      href={`/api/github/oauth/start?returnTo=${encodeURIComponent(returnTo)}`}
-                      className="text-[11px] font-medium text-primary hover:underline"
-                    >
-                      Connect via GitHub OAuth
-                    </a>
-                  ) : null}
-                  <a
-                    href="https://github.com/settings/tokens/new?scopes=repo,read:user&description=FalconCloud"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
-                  >
-                    Create GitHub Token
-                    <ExternalLinkGlassIcon className="size-3" />
-                  </a>
-                </div>
+                <a
+                  href="https://github.com/settings/tokens/new?scopes=repo,read:user&description=FalconCloud"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                >
+                  Create GitHub Token
+                  <ExternalLinkGlassIcon className="size-3" />
+                </a>
               </div>
 
               <form onSubmit={handleSaveToken} className="flex items-center gap-2">
