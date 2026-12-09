@@ -4,10 +4,10 @@ import {
   CpuGlassIcon,
   PlusGlassIcon,
   RefreshCwGlassIcon,
-  TrashGlassIcon,
 } from "@thesvg/ui-react";
 import { CanisterSnapshotsLogs } from "@/components/projects/CanisterSnapshotsLogs";
 import type { ConfirmModalConfig } from "@/components/projects/ProjectDeploymentsTab";
+import { TopUpCyclesPopover } from "@/components/projects/TopUpCyclesPopover";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,15 +64,14 @@ export function ProjectCanisterTab({
   onConfirm,
 }: ProjectCanisterTabProps) {
   return (
-    <Card>
+    <Card className="overflow-visible">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CpuGlassIcon className="size-4 text-primary" />
           ICP Asset Canisters, Cycles &amp; Lifecycle Control
         </CardTitle>
         <CardDescription>
-          Inspect live canister status, pause/resume traffic, top up cycles, or delete the canister
-          to reverse remaining cycles back to your controller wallet.
+          Inspect live canister status, pause/resume traffic, or top up cycles.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -191,63 +190,21 @@ export function ProjectCanisterTab({
                       );
                     })()}
 
-                    <div className="ml-auto flex items-center gap-2">
-                      <Input
-                        value={topupCycles}
-                        onChange={(e) => setTopupCycles(e.target.value)}
-                        className="h-8 w-40 font-mono text-xs"
-                        placeholder="1000000000000"
-                      />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          onConfirm({
-                            title: "Top Up Canister Cycles?",
-                            description: `Deposit ${topupCycles} cycles into canister ${c.canisterId} from your operator icp-cli cycles balance.`,
-                            confirmLabel: "Confirm Top Up",
-                            destructive: false,
-                            onConfirm: () => onAction(c.canisterId, "topup"),
-                          })
-                        }
-                      >
-                        <PlusGlassIcon className="size-3.5" />
-                        Top Up Cycles
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs">
-                        <p className="font-semibold text-destructive">
-                          Reclaim Cycles (Gas Reverse) &amp; Delete Canister
-                        </p>
-                        <p className="text-muted-foreground">
-                          Stops the canister, withdraws remaining cycles back to your controller
-                          wallet, and deletes the canister permanently.
-                        </p>
-                      </div>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          onConfirm({
-                            title: `Delete & Reclaim Canister ${c.canisterId}?`,
-                            description:
-                              "This permanently stops and deletes the ICP Asset Canister and returns remaining cycles to your controller wallet. Your live site URL will go offline.",
-                            confirmLabel: "Reclaim Cycles & Delete",
-                            destructive: true,
-                            onConfirm: () => onAction(c.canisterId, "delete"),
-                          })
-                        }
-                      >
-                        <TrashGlassIcon className="size-3.5" />
-                        Delete &amp; Reclaim Cycles
-                      </Button>
-                    </div>
+                    <TopUpCyclesPopover
+                      canisterId={c.canisterId}
+                      topupCycles={topupCycles}
+                      setTopupCycles={setTopupCycles}
+                      busy={busy}
+                      onConfirmTopUp={() =>
+                        onConfirm({
+                          title: "Top Up Canister Cycles?",
+                          description: `Deposit ${formatCycles(topupCycles)} into canister ${c.canisterId} from your operator icp-cli cycles balance.`,
+                          confirmLabel: "Confirm Top Up",
+                          destructive: false,
+                          onConfirm: () => onAction(c.canisterId, "topup"),
+                        })
+                      }
+                    />
                   </div>
 
                   <Separator />

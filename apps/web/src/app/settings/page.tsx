@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   CircleCheckGlassIcon,
   LoaderCircleGlassIcon,
+  RefreshCwGlassIcon,
   SaveGlassIcon,
   ServerGlassIcon,
   ShieldGlassIcon,
@@ -36,6 +37,30 @@ export default function SettingsPage() {
   const [form, setForm] = useState<SettingsState>({ ...DEFAULT_OPERATOR_SETTINGS });
   const [runnerHealthy, setRunnerHealthy] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
+  const [liveRate, setLiveRate] = useState<{
+    tcyclesPerIcp: number;
+    icpPerTcycles: number;
+  } | null>(null);
+  const [loadingRate, setLoadingRate] = useState(false);
+
+  const fetchRate = async (force = false) => {
+    setLoadingRate(true);
+    try {
+      const res = await fetch(force ? "/api/icp/cycles-rate?refresh=1" : "/api/icp/cycles-rate");
+      const data = (await res.json()) as {
+        ok: boolean;
+        tcyclesPerIcp?: number;
+        icpPerTcycles?: number;
+      };
+      if (data.ok && typeof data.tcyclesPerIcp === "number" && typeof data.icpPerTcycles === "number") {
+        setLiveRate({ tcyclesPerIcp: data.tcyclesPerIcp, icpPerTcycles: data.icpPerTcycles });
+      }
+    } catch {
+      // ignore offline CMC errors
+    } finally {
+      setLoadingRate(false);
+    }
+  };
 
   useEffect(() => {
     void (async () => {
@@ -50,6 +75,7 @@ export default function SettingsPage() {
         setRunnerHealthy(Boolean(data.runnerHealthy));
       }
     })();
+    void fetchRate(false);
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -161,38 +187,44 @@ export default function SettingsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldGlassIcon className="size-4 text-primary" />
-              Cycles Pricing &amp; Vault Security
-            </CardTitle>
+            <div className="flex items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2">
+                <ShieldGlassIcon className="size-4 text-primary" />
+                Live CMC Cycles Rate &amp; Vault Security
+              </CardTitle>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loadingRate}
+                onClick={() => void fetchRate(true)}
+              >
+                <RefreshCwGlassIcon className={`size-3.5 ${loadingRate ? "animate-spin" : ""}`} />
+                Refresh Rate
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="base_deploy_fee_e8s">
-                  Base Deploy Fee (e8s — 25000000 = 0.25 ICP)
-                </Label>
-                <Input
-                  id="base_deploy_fee_e8s"
-                  value={form.base_deploy_fee_e8s}
-                  onChange={(e) =>
-                    setForm({ ...form, base_deploy_fee_e8s: e.target.value })
-                  }
-                  className="font-mono text-xs"
-                />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
+                <p className="text-muted-foreground">Live CMC Conversion (1 ICP)</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-success">
+                  {liveRate
+                    ? `${liveRate.tcyclesPerIcp.toFixed(4)} T Cycles`
+                    : loadingRate
+                      ? "Querying CMC..."
+                      : "Unavailable"}
+                </p>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="icp_per_tcycles_rate">
-                  ICP per 1T Cycles Rate
-                </Label>
-                <Input
-                  id="icp_per_tcycles_rate"
-                  value={form.icp_per_tcycles_rate}
-                  onChange={(e) =>
-                    setForm({ ...form, icp_per_tcycles_rate: e.target.value })
-                  }
-                  className="font-mono text-xs"
-                />
+              <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
+                <p className="text-muted-foreground">Live 1 T Cycles Cost</p>
+                <p className="mt-1 font-mono text-sm font-semibold text-foreground">
+                  {liveRate
+                    ? `${liveRate.icpPerTcycles.toFixed(4)} ICP`
+                    : loadingRate
+                      ? "Querying CMC..."
+                      : "Unavailable"}
+                </p>
               </div>
             </div>
 

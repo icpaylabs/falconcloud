@@ -112,12 +112,9 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-border/50 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
+        <div className="mt-8 border-t border-border/50 pt-6 text-center text-xs text-muted-foreground">
           <p>
             © {new Date().getFullYear()} FalconCloud. Open-source MIT License.
-          </p>
-          <p className="font-mono text-[11px]">
-            DM Sans + JetBrains Mono · Zero External Fonts · Self-Hostable
           </p>
         </div>
       </div>
