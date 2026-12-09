@@ -40,7 +40,11 @@ const SKIP_SCAN_DIRS = new Set([
 
 export function sanitizeRootDir(rootDir?: string): string {
   if (!rootDir || rootDir.trim() === "" || rootDir.trim() === "/") return ".";
-  const normalized = path.normalize(rootDir.trim()).replace(/^(\.\.(\/|\\|$))+/, "");
+  const stripped = rootDir.trim().replace(/^\/+/, "");
+  const normalized = path
+    .normalize(stripped)
+    .replace(/^(\.\.(\/|\\|$))+/, "")
+    .replace(/\/+$/, "");
   return normalized || ".";
 }
 
