@@ -48,3 +48,14 @@ export interface FrameworkDefinition {
   configFiles: readonly string[];
   outputDir: string;
 }
+
+export interface MotokoBackendDetection {
+  detected: boolean;
+  backendDir: string;
+  entryFile: string | null;
+  hasIcpYaml: boolean;
+  hasFalconYaml: boolean;
+  hasDfxJson: boolean;
+  hasMopsToml: boolean;
+  canisterName: string | null;
+}

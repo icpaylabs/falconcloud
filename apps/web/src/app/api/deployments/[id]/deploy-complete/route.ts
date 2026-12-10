@@ -16,11 +16,13 @@ export async function POST(
     const { id } = await context.params;
     const body = (await req.json()) as {
       canisterId?: string;
+      backendCanisterId?: string;
       liveUrl?: string;
       assetCount?: number;
       totalBytes?: number;
       manifestHash?: string;
       cyclesFunded?: string;
+      backendCyclesFunded?: string;
       network?: string;
     };
 
@@ -54,14 +56,18 @@ export async function POST(
       .where(eq(deployments.id, id))
       .run();
 
-    if (body.canisterId) {
+    const upsertCanister = (
+      cid: string,
+      canisterType: "asset" | "backend",
+      cycles?: string
+    ) => {
       const network = body.network ?? "ic";
       const existing = db
         .select()
         .from(projectCanisters)
         .where(
           and(
-            eq(projectCanisters.canisterId, body.canisterId),
+            eq(projectCanisters.canisterId, cid),
             eq(projectCanisters.network, network)
           )
         )
@@ -70,7 +76,8 @@ export async function POST(
       if (existing) {
         db.update(projectCanisters)
           .set({
-            cyclesBalance: body.cyclesFunded ?? existing.cyclesBalance,
+            canisterType,
+            cyclesBalance: cycles ?? existing.cyclesBalance,
             lastCheckedAt: now,
           })
           .where(eq(projectCanisters.id, existing.id))
@@ -80,14 +87,19 @@ export async function POST(
           .values({
             id: generateId("can"),
             projectId: deployment.projectId,
-            canisterId: body.canisterId,
-            canisterType: "asset",
+            canisterId: cid,
+            canisterType,
             network,
-            cyclesBalance: body.cyclesFunded ?? "1500000000000",
+            cyclesBalance: cycles ?? "1250000000000",
             lastCheckedAt: now,
           })
           .run();
       }
+    };
+
+    if (body.canisterId) upsertCanister(body.canisterId, "asset", body.cyclesFunded);
+    if (body.backendCanisterId) {
+      upsertCanister(body.backendCanisterId, "backend", body.backendCyclesFunded);
     }
 
     return NextResponse.json({ ok: true, status: "live", durationMs });

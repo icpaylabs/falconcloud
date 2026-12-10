@@ -2,7 +2,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { detectStack, parseEnvText, scanEnvVariables } from "../index.js";
+import {
+  detectMotokoBackend,
+  detectStack,
+  parseEnvText,
+  scanEnvVariables,
+} from "../index.js";
 
 const tempDirs: string[] = [];
 
@@ -137,6 +142,37 @@ describe("detectStack", () => {
     expect(nextResult.framework).toBe("nextjs");
     expect(nextResult.outputDir).toBe("out");
     expect(nextResult.hasNextStaticExport).toBe(true);
+  });
+
+  it("detects Motoko backend via dfx.json and backend/src/main.mo", () => {
+    const dfxDir = createTempProject({
+      "dfx.json": JSON.stringify({
+        canisters: {
+          backend: { type: "motoko", main: "backend/src/main.mo" },
+        },
+      }),
+      "mops.toml": "[dependencies]\ncore = \"2.0.0\"\n",
+      "backend/src/main.mo": "actor Main {};\n",
+    });
+    const dfxRes = detectMotokoBackend(dfxDir);
+    expect(dfxRes).toEqual({
+      detected: true,
+      backendDir: "backend",
+      entryFile: "backend/src/main.mo",
+      hasIcpYaml: false,
+      hasFalconYaml: false,
+      hasDfxJson: true,
+      hasMopsToml: true,
+      canisterName: "backend",
+    });
+
+    const moOnlyDir = createTempProject({
+      "backend/src/main.mo": "actor Main {};\n",
+    });
+    const moRes = detectMotokoBackend(moOnlyDir);
+    expect(moRes?.detected).toBe(true);
+    expect(moRes?.backendDir).toBe("backend");
+    expect(moRes?.entryFile).toBe("backend/src/main.mo");
   });
 });
 

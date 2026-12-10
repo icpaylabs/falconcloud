@@ -15,6 +15,7 @@ import {
   type ConnectedRepoOption,
 } from "@/components/deploy/RepoAndBranchInputs";
 import { FrameworkBadge } from "@/components/framework-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,11 @@ export default function NewDeployPage() {
   const [connectedRepos, setConnectedRepos] = useState<ConnectedRepoOption[]>([]);
   const [branches, setBranches] = useState<string[]>([]);
   const [detectedFramework, setDetectedFramework] = useState<string | null>(null);
+  const [detectedBackend, setDetectedBackend] = useState<{
+    backendDir: string;
+    entryFile: string | null;
+    canisterName: string | null;
+  } | null>(null);
   const [detectingStack, setDetectingStack] = useState(false);
   const draftHydratedRef = useRef(false);
 
@@ -135,6 +141,7 @@ export default function NewDeployPage() {
     if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(\.git)?\/?$/i.test(trimmed)) {
       setBranches([]);
       setDetectedFramework(null);
+      setDetectedBackend(null);
       return;
     }
 
@@ -157,15 +164,25 @@ export default function NewDeployPage() {
           (d: {
             ok?: boolean;
             branches?: string[];
+            suggestedRootDir?: string;
             detectedStack?: {
               framework?: string;
               installCmd?: string;
               buildCmd?: string;
               outputDir?: string;
             } | null;
+            detectedBackend?: {
+              detected: boolean;
+              backendDir: string;
+              entryFile: string | null;
+              canisterName: string | null;
+            } | null;
           }) => {
             if (d.ok && Array.isArray(d.branches)) {
               setBranches(d.branches);
+            }
+            if (d.ok && d.suggestedRootDir && rootDir.trim() === ".") {
+              setRootDir(d.suggestedRootDir);
             }
             if (d.ok && d.detectedStack) {
               if (d.detectedStack.framework) setDetectedFramework(d.detectedStack.framework);
@@ -174,6 +191,15 @@ export default function NewDeployPage() {
               if (typeof d.detectedStack.outputDir === "string") setOutputDir(d.detectedStack.outputDir);
             } else if (d.ok) {
               setDetectedFramework(null);
+            }
+            if (d.ok && d.detectedBackend?.detected) {
+              setDetectedBackend({
+                backendDir: d.detectedBackend.backendDir,
+                entryFile: d.detectedBackend.entryFile,
+                canisterName: d.detectedBackend.canisterName,
+              });
+            } else if (d.ok) {
+              setDetectedBackend(null);
             }
           }
         )
@@ -292,6 +318,16 @@ export default function NewDeployPage() {
                   {rootDir || "."}
                 </span>
               </div>
+              {detectedBackend ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/50 pt-2 text-xs">
+                  <Badge variant="secondary" className="font-mono text-[10px] text-primary">
+                    Motoko Backend Detected
+                  </Badge>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {detectedBackend.entryFile ?? `${detectedBackend.backendDir}/src/main.mo`} (2 canisters)
+                  </span>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </CardHeader>

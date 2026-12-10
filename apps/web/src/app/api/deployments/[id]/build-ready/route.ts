@@ -31,6 +31,7 @@ export async function POST(
       assetCount?: number;
       totalBytes?: number;
       manifestHash?: string;
+      hasBackend?: boolean;
     };
 
     const { db } = getDb();
@@ -69,8 +70,8 @@ export async function POST(
       rateSourceLabel = `configured fallback (${liveRateIcpPerTc.toFixed(4)} ICP / TC)`;
     }
 
-    // Check if project already has a mainnet canister (upgrades need far fewer cycles than fresh creation)
-    const existingMainnetCanister = db
+    // Check if project already has mainnet canisters (upgrades need far fewer cycles than fresh creation)
+    const mainnetCanisters = db
       .select()
       .from(projectCanisters)
       .where(
@@ -79,11 +80,15 @@ export async function POST(
           eq(projectCanisters.network, "ic")
         )
       )
-      .get();
+      .all();
 
-    // Fresh canister needs >= 1.25 TC (0.50 TC creation + 0.35 TC WASM install + 0.40 TC upload/storage buffer)
-    // Upgrade to existing canister needs >= 0.35 TC
-    const targetTcycles = existingMainnetCanister ? 0.35 : 1.25;
+    const existingAsset = mainnetCanisters.find((c) => c.canisterType !== "backend");
+    const existingBackend = mainnetCanisters.find((c) => c.canisterType === "backend");
+
+    // Fresh canister needs >= 1.25 TC; upgrade needs >= 0.35 TC
+    const frontendTcycles = existingAsset ? 0.35 : 1.25;
+    const backendTcycles = body.hasBackend ? (existingBackend ? 0.35 : 1.25) : 0;
+    const targetTcycles = frontendTcycles + backendTcycles;
 
     const quote = quoteDeploymentCost({
       totalBytes: body.totalBytes ?? 0,

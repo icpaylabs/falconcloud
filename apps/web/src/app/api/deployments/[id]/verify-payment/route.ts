@@ -215,11 +215,15 @@ export async function POST(
       message: `ICP payment verified (${observedE8s.toString()} e8s >= ${expectedE8s.toString()} e8s). Auto-continuing on-chain Asset Canister deployment...`,
     });
 
-    const existingCanister = db
+    const projectIcCanisters = db
       .select()
       .from(projectCanisters)
       .where(eq(projectCanisters.projectId, deployment.projectId))
-      .get();
+      .all()
+      .filter((c) => c.network === "ic");
+
+    const existingAsset = projectIcCanisters.find((c) => c.canisterType !== "backend");
+    const existingBackend = projectIcCanisters.find((c) => c.canisterType === "backend");
 
     const runnerUrl = op.runner_url.replace(/\/$/, "");
     const callbackBaseUrl = getCallbackBaseUrl(req.url);
@@ -229,7 +233,8 @@ export async function POST(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         deploymentId: id,
-        canisterId: existingCanister?.network === "ic" ? existingCanister.canisterId : undefined,
+        canisterId: existingAsset?.canisterId,
+        backendCanisterId: existingBackend?.canisterId,
         icHost: op.ic_host,
         manifestHash: deployment.manifestHash,
         cyclesQuoted: intent.cyclesQuoted,

@@ -112,15 +112,25 @@ export async function handleGithubInspect(body: {
       }
     }
 
-    const detectedStack = await detectStackFromGithubFiles({
-      owner,
-      repo,
-      branch,
-      rootDir,
-      targetFiles,
-      rootFiles,
-      headers,
-    });
+    const [detectedStack, detectedBackend] = await Promise.all([
+      detectStackFromGithubFiles({
+        owner,
+        repo,
+        branch,
+        rootDir,
+        targetFiles,
+        rootFiles,
+        headers,
+      }),
+      detectMotokoBackendFromGithub({
+        owner,
+        repo,
+        branch,
+        rootFiles,
+        dirSet,
+        headers,
+      }),
+    ]);
 
     if (monorepoParents.length > 0) {
       await Promise.all(
@@ -153,8 +163,14 @@ export async function handleGithubInspect(body: {
       isPrivate: Boolean(repoMeta.private),
       branches,
       directories: Array.from(dirSet).sort((a, b) => a.localeCompare(b)),
-      suggestedRootDir: normalized.rootDir !== "." ? normalized.rootDir : undefined,
+      suggestedRootDir:
+        normalized.rootDir !== "."
+          ? normalized.rootDir
+          : !detectedStack && dirSet.has("frontend")
+            ? "frontend"
+            : undefined,
       detectedStack,
+      detectedBackend,
     };
   }
 
@@ -341,6 +357,83 @@ async function detectStackFromGithubFiles(opts: {
       buildCmd: "",
       outputDir: ".",
     };
+  }
+
+  return null;
+}
+
+async function detectMotokoBackendFromGithub(opts: {
+  owner: string;
+  repo: string;
+  branch: string;
+  rootFiles: Set<string>;
+  dirSet: Set<string>;
+  headers: Record<string, string>;
+}) {
+  const { owner, repo, branch, rootFiles, dirSet, headers } = opts;
+
+  if (rootFiles.has("dfx.json")) {
+    try {
+      const dfxRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/contents/dfx.json?ref=${encodeURIComponent(branch)}`,
+        {
+          headers: { ...headers, Accept: "application/vnd.github.raw+json" },
+          signal: AbortSignal.timeout(4000),
+        }
+      );
+      if (dfxRes.ok) {
+        const dfx = (await dfxRes.json()) as {
+          canisters?: Record<string, { type?: string; main?: string }>;
+        };
+        for (const [name, cfg] of Object.entries(dfx.canisters ?? {})) {
+          if (cfg?.type === "motoko") {
+            const mainFile = cfg.main ?? null;
+            const backendDir = mainFile?.includes("/") ? mainFile.split("/")[0] : ".";
+            return {
+              detected: true,
+              backendDir,
+              entryFile: mainFile,
+              hasIcpYaml: rootFiles.has("icp.yaml"),
+              hasFalconYaml: rootFiles.has("falcon.yaml"),
+              hasDfxJson: true,
+              hasMopsToml: rootFiles.has("mops.toml"),
+              canisterName: name,
+            };
+          }
+        }
+      }
+    } catch {
+      // ignore dfx.json parse errors
+    }
+  }
+
+  if (dirSet.has("backend")) {
+    try {
+      const backendRes = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/contents/backend?ref=${encodeURIComponent(branch)}`,
+        { headers, signal: AbortSignal.timeout(4000) }
+      );
+      if (backendRes.ok) {
+        const items = (await backendRes.json()) as Array<{ name: string; type: string }>;
+        if (Array.isArray(items)) {
+          const names = new Set(items.map((i) => i.name));
+          if (names.has("mops.toml") || names.has("src") || names.has("main.mo")) {
+            return {
+              detected: true,
+              backendDir: "backend",
+              entryFile: names.has("main.mo") ? "backend/main.mo" : "backend/src/main.mo",
+              hasIcpYaml: rootFiles.has("icp.yaml"),
+              hasFalconYaml: rootFiles.has("falcon.yaml"),
+              hasDfxJson: rootFiles.has("dfx.json"),
+              hasMopsToml: rootFiles.has("mops.toml") || names.has("mops.toml"),
+              canisterName: "backend",
+            };
+          }
+        }
+      }
+    } catch {
+      // ignore backend dir errors
+    }
   }
 
   return null;

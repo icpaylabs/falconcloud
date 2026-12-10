@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { collectDirectoryAssets } from "@falconcloud/icp-deployer";
-import { detectStack } from "@falconcloud/stack-detector";
+import { detectMotokoBackend, detectStack } from "@falconcloud/stack-detector";
 import { ARTIFACTS_DIR, WORK_DIR } from "./config.js";
 import {
   cloneRepository,
@@ -9,6 +9,8 @@ import {
   discoverFrontendRootDirs,
   normalizeRepoInput,
 } from "./git.js";
+import { applyTranslatedIcAssets } from "./ic-assets-translator.js";
+import { compileMotokoBackend } from "./motoko-deploy.js";
 import { autoAdaptNextForStaticExport } from "./next-adapt.js";
 import {
   clearJob,
@@ -165,6 +167,49 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
     }
 
     if (signal.aborted) return;
+    const motokoBackend = detectMotokoBackend(repoDir);
+    if (motokoBackend) {
+      await sendLog(
+        callbackBaseUrl,
+        deploymentId,
+        "building",
+        "info",
+        `Motoko backend detected (${motokoBackend.entryFile ?? motokoBackend.backendDir}). Running pre-flight audit & compile...`,
+        "building"
+      );
+      const compiledBackend = await compileMotokoBackend({
+        repoDir,
+        canisterName: motokoBackend.canisterName ?? "backend",
+        entryFile: motokoBackend.entryFile,
+        hasFalconYaml: motokoBackend.hasFalconYaml,
+        hasIcpYaml: motokoBackend.hasIcpYaml,
+        hasMopsToml: motokoBackend.hasMopsToml,
+        onLine: (line, isErr) => {
+          void sendLog(callbackBaseUrl, deploymentId, "building", isErr ? "warn" : "info", line);
+        },
+      });
+      const backendCacheDir = path.join(ARTIFACTS_DIR, deploymentId, "backend");
+      fs.mkdirSync(backendCacheDir, { recursive: true });
+      fs.copyFileSync(
+        compiledBackend.wasmPath,
+        path.join(backendCacheDir, `${compiledBackend.canisterName}.wasm`)
+      );
+      if (compiledBackend.didPath) {
+        fs.copyFileSync(
+          compiledBackend.didPath,
+          path.join(backendCacheDir, `${compiledBackend.canisterName}.did`)
+        );
+      }
+      await sendLog(
+        callbackBaseUrl,
+        deploymentId,
+        "building",
+        "success",
+        `Motoko backend (${compiledBackend.canisterName}.wasm) compiled and verified cleanly.`
+      );
+    }
+
+    if (signal.aborted) return;
     const buildCmd = hasPackageJson ? input.buildCmd?.trim() || detected.buildCmd : "";
     if (buildCmd) {
       await sendLog(callbackBaseUrl, deploymentId, "building", "info", `Running: ${buildCmd}`, "building");
@@ -201,6 +246,16 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
     }
 
     copyDirectoryRecursive(builtOutDir, artifactDir);
+    const translatedRules = applyTranslatedIcAssets(artifactDir, projectDir, repoDir);
+    if (translatedRules > 0) {
+      await sendLog(
+        callbackBaseUrl,
+        deploymentId,
+        "building",
+        "info",
+        `Translated ${translatedRules} vercel.json / netlify.toml rule(s) into .ic-assets.json5.`
+      );
+    }
     const collected = collectDirectoryAssets(artifactDir);
 
     const cachedDir = path.join(ARTIFACTS_DIR, collected.manifestHash);
@@ -224,6 +279,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       assetCount: collected.assets.length,
       totalBytes: collected.totalBytes,
       manifestHash: collected.manifestHash,
+      hasBackend: Boolean(motokoBackend),
     });
   } catch (err) {
     for (const file of envFilesCreated) {

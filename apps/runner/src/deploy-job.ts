@@ -3,11 +3,13 @@ import path from "node:path";
 import { collectDirectoryAssets } from "@falconcloud/icp-deployer";
 import { ARTIFACTS_DIR, WORK_DIR } from "./config.js";
 import { copyDirectoryRecursive } from "./git.js";
+import { deployMotokoBackendCanister } from "./motoko-deploy.js";
 import { emitCallback, flushLogBatch, runProcess, sendLog } from "./process.js";
 
 export interface DeployJobInput {
   deploymentId: string;
   canisterId?: string;
+  backendCanisterId?: string;
   icHost: string;
   manifestHash?: string;
   callbackBaseUrl: string;
@@ -77,7 +79,13 @@ export async function executeDeployJob(input: DeployJobInput): Promise<void> {
     const isExistingCanister = Boolean(
       input.canisterId && !input.canisterId.endsWith("-aaaab-cai")
     );
-    const minRequiredTc = isExistingCanister ? 0.35 : 1.25;
+    const backendArtifactDir = path.join(ARTIFACTS_DIR, deploymentId, "backend");
+    const backendWasmFile = fs.existsSync(backendArtifactDir)
+      ? fs.readdirSync(backendArtifactDir).find((f) => f.endsWith(".wasm"))
+      : undefined;
+    const minRequiredTc =
+      (isExistingCanister ? 0.35 : 1.25) +
+      (backendWasmFile ? (input.backendCanisterId ? 0.35 : 1.25) : 0);
 
     if (currentTc < minRequiredTc) {
       const mintNetworkArgs = ["-n", "https://icp-api.io", "-k", "mainnet"];
@@ -128,6 +136,25 @@ export async function executeDeployJob(input: DeployJobInput): Promise<void> {
         }
       }
       await sendLog(callbackBaseUrl, deploymentId, "provisioning_canister", "success", "ICP converted to Cycles on ICP Mainnet!");
+    }
+
+    let deployedBackendCanisterId: string | undefined;
+    if (backendWasmFile) {
+      const deployedBackend = await deployMotokoBackendCanister({
+        cwd: WORK_DIR,
+        wasmPath: path.join(backendArtifactDir, backendWasmFile),
+        existingCanisterId: input.backendCanisterId,
+        onLine: (line, isErr) => {
+          void sendLog(
+            callbackBaseUrl,
+            deploymentId,
+            "provisioning_canister",
+            isErr ? "warn" : "info",
+            line
+          );
+        },
+      });
+      deployedBackendCanisterId = deployedBackend.canisterId;
     }
 
     fs.rmSync(dfxDir, { recursive: true, force: true });
@@ -193,11 +220,13 @@ export async function executeDeployJob(input: DeployJobInput): Promise<void> {
     await flushLogBatch(deploymentId);
     await emitCallback(callbackBaseUrl, `/api/deployments/${deploymentId}/deploy-complete`, {
       canisterId: mainnetCanisterId,
+      backendCanisterId: deployedBackendCanisterId,
       liveUrl,
       assetCount: collected.assets.length,
       totalBytes: collected.totalBytes,
       manifestHash: collected.manifestHash,
       cyclesFunded: input.cyclesQuoted ?? "1000000000000",
+      backendCyclesFunded: deployedBackendCanisterId ? "1250000000000" : undefined,
       network: "ic",
     });
   } catch (err) {
@@ -213,5 +242,6 @@ export async function executeDeployJob(input: DeployJobInput): Promise<void> {
   } finally {
     fs.rmSync(dfxDir, { recursive: true, force: true });
     fs.rmSync(jobDir, { recursive: true, force: true });
+    fs.rmSync(path.join(ARTIFACTS_DIR, deploymentId), { recursive: true, force: true });
   }
 }
