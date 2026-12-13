@@ -1,16 +1,14 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import {
-  decryptSecret,
   deployments,
-  envVars,
-  eq,
   getDb,
   projects,
 } from "@falconcloud/db";
 import {
   generateId,
   getOperatorSettings,
+  getProjectBuildEnv,
   getStoredGithubToken,
 } from "@/lib/server";
 
@@ -101,12 +99,7 @@ export async function POST(req: Request) {
         })
         .run();
 
-      const storedEnv = db
-        .select()
-        .from(envVars)
-        .where(eq(envVars.projectId, project.id))
-        .all()
-        .map((row) => ({ key: row.key, value: decryptSecret(row.valueEncrypted) }));
+      const storedEnv = getProjectBuildEnv(project.id);
 
       void fetch(`${runnerUrl}/build`, {
         method: "POST",

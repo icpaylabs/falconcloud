@@ -180,3 +180,51 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const { db } = getDb();
+    const deployment = db
+      .select()
+      .from(deployments)
+      .where(eq(deployments.id, id))
+      .get();
+
+    if (!deployment) {
+      return NextResponse.json(
+        { ok: false, error: "Deployment not found" },
+        { status: 404 }
+      );
+    }
+
+    if (!["cancelled", "failed", "expired"].includes(deployment.status)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Only cancelled, failed, or expired deployments can be deleted.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const op = getOperatorSettings();
+    const runnerUrl = op.runner_url.replace(/\/$/, "");
+    void fetch(`${runnerUrl}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deploymentId: id }),
+      signal: AbortSignal.timeout(4000),
+    }).catch(() => undefined);
+
+    db.delete(deployments).where(eq(deployments.id, id)).run();
+
+    return NextResponse.json({ ok: true, deletedId: id });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  }
+}

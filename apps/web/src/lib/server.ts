@@ -3,8 +3,10 @@ import {
   decryptSecret,
   deploymentLogs,
   encryptSecret,
+  envVars,
   eq,
   getDb,
+  projectCanisters,
   settings,
   sql,
 } from "@falconcloud/db";
@@ -134,4 +136,40 @@ export function saveStoredGithubToken(token: string): void {
 export function clearStoredGithubToken(): void {
   const { db } = getDb();
   db.delete(settings).where(eq(settings.key, GITHUB_TOKEN_SETTING_KEY)).run();
+}
+
+export function getProjectBuildEnv(projectId: string): Array<{ key: string; value: string }> {
+  const { db } = getDb();
+  const rows = db
+    .select()
+    .from(envVars)
+    .where(eq(envVars.projectId, projectId))
+    .all();
+
+  const entries = rows.map((row) => ({
+    key: row.key,
+    value: decryptSecret(row.valueEncrypted),
+  }));
+  const existingKeys = new Set(entries.map((e) => e.key));
+
+  const backendCanister = db
+    .select()
+    .from(projectCanisters)
+    .where(eq(projectCanisters.projectId, projectId))
+    .all()
+    .find((c) => c.canisterType === "backend");
+
+  if (backendCanister) {
+    if (!existingKeys.has("NEXT_PUBLIC_BACKEND_CANISTER_ID")) {
+      entries.push({ key: "NEXT_PUBLIC_BACKEND_CANISTER_ID", value: backendCanister.canisterId });
+    }
+    if (!existingKeys.has("NEXT_PUBLIC_CANISTER_ID_BACKEND")) {
+      entries.push({ key: "NEXT_PUBLIC_CANISTER_ID_BACKEND", value: backendCanister.canisterId });
+    }
+    if (!existingKeys.has("NEXT_PUBLIC_IC_HOST")) {
+      entries.push({ key: "NEXT_PUBLIC_IC_HOST", value: getOperatorSettings().ic_host });
+    }
+  }
+
+  return entries;
 }

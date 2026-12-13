@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/sonner";
 import { formatCycles, safeCopyToClipboard } from "@/lib/utils";
 import {
   addProjectDomain,
+  deleteDeploymentById,
   deleteProjectById,
   deleteProjectDomain,
   deleteProjectEnvVar,
@@ -347,6 +348,21 @@ export function useProjectDetail(projectId: string) {
     }
   };
 
+  const handleDeleteDeployment = async (deploymentId: string) => {
+    setBusy(true);
+    setActiveAction(`delete-dep:${deploymentId}`);
+    try {
+      await deleteDeploymentById(deploymentId);
+      toast.success("Deployment deleted");
+      await loadAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete deployment");
+    } finally {
+      setBusy(false);
+      setActiveAction(null);
+    }
+  };
+
   return {
     project,
     deployments,
@@ -374,6 +390,7 @@ export function useProjectDetail(projectId: string) {
     setSettingsForm,
     handleRedeploy,
     handleRollback,
+    handleDeleteDeployment,
     handleSaveEnv,
     handleDeleteEnv,
     handleAddDomain,

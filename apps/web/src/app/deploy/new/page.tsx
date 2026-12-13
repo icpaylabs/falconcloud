@@ -14,6 +14,10 @@ import {
   RepoUrlCombobox,
   type ConnectedRepoOption,
 } from "@/components/deploy/RepoAndBranchInputs";
+import {
+  StaticBundleDropzone,
+  type UploadedStaticFile,
+} from "@/components/deploy/StaticBundleDropzone";
 import { FrameworkBadge } from "@/components/framework-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,6 +60,8 @@ export default function NewDeployPage() {
   const draftHydratedRef = useRef(false);
 
   const [envMode, setEnvMode] = useState<"raw" | "table">("table");
+  const [sourceMode, setSourceMode] = useState<"git" | "upload">("git");
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedStaticFile[]>([]);
   const [rawEnv, setRawEnv] = useState("");
   const [envRows, setEnvRows] = useState<EnvRow[]>([{ key: "", value: "" }]);
   const [revealEnv, setRevealEnv] = useState(false);
@@ -248,6 +254,42 @@ export default function NewDeployPage() {
   };
 
   const handleDeploy = async () => {
+    if (sourceMode === "upload") {
+      if (uploadedFiles.length === 0) {
+        toast.error("Choose a static folder first");
+        return;
+      }
+      setDeploying(true);
+      try {
+        const res = await fetch("/api/deploy/bundle", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: projectName.trim() || "static-site",
+            files: uploadedFiles.map((f) => ({
+              path: f.path,
+              contentBase64: f.contentBase64,
+            })),
+          }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          deploymentId?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.ok || !data.deploymentId) {
+          throw new Error(data.error ?? "Failed to upload static bundle");
+        }
+        toast.success("Static bundle ready! Preparing ICP checkout...");
+        router.push(`/deployments/${data.deploymentId}`);
+        return;
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Upload failed");
+        setDeploying(false);
+        return;
+      }
+    }
+
     const cleanedUrl = repoUrl.trim();
     if (!cleanedUrl) {
       toast.error("Repository URL is required");
@@ -297,9 +339,35 @@ export default function NewDeployPage() {
     <div className="mx-auto max-w-2xl">
       <Card>
         <CardHeader className="space-y-4 pb-4">
-          <CardTitle className="text-2xl font-bold tracking-tight">New Project</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle className="text-2xl font-bold tracking-tight">New Project</CardTitle>
+            <div className="inline-flex rounded-lg border border-border bg-muted/30 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setSourceMode("git")}
+                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                  sourceMode === "git"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Git Repository
+              </button>
+              <button
+                type="button"
+                onClick={() => setSourceMode("upload")}
+                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                  sourceMode === "upload"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Upload Folder
+              </button>
+            </div>
+          </div>
 
-          {repoSlug ? (
+          {sourceMode === "git" && repoSlug ? (
             <div className="rounded-xl border border-border/70 bg-muted/25 px-4 py-3">
               <p className="text-xs text-muted-foreground">Importing from GitHub</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -333,7 +401,16 @@ export default function NewDeployPage() {
         </CardHeader>
 
         <CardContent className="space-y-5">
-          <div className="space-y-1.5">
+          {sourceMode === "upload" ? (
+            <StaticBundleDropzone
+              projectName={projectName}
+              setProjectName={setProjectName}
+              files={uploadedFiles}
+              setFiles={setUploadedFiles}
+            />
+          ) : (
+            <>
+              <div className="space-y-1.5">
             <Label htmlFor="repo-url" className="text-xs text-muted-foreground">
               GitHub Repository URL
             </Label>
@@ -434,13 +511,18 @@ export default function NewDeployPage() {
               findings={envScan.findings}
             />
           </div>
+            </>
+          )}
 
           <Button
             type="button"
             size="lg"
             className="w-full"
             onClick={() => void handleDeploy()}
-            disabled={deploying || !repoUrl.trim()}
+            disabled={
+              deploying ||
+              (sourceMode === "git" ? !repoUrl.trim() : uploadedFiles.length === 0)
+            }
           >
             {deploying ? (
               <>

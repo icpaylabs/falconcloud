@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  decryptSecret,
   deployments,
-  envVars,
   eq,
   getDb,
   projects,
@@ -12,6 +10,7 @@ import {
   generateId,
   getCallbackBaseUrl,
   getOperatorSettings,
+  getProjectBuildEnv,
   getStoredGithubToken,
 } from "@/lib/server";
 
@@ -66,17 +65,7 @@ export async function POST(
       message: `Deployment ${deploymentId} queued for ${project.name} (${project.repoUrl}@${branch}).`,
     });
 
-    // Decrypt project env vars only for runner injection
-    const envRows = db
-      .select()
-      .from(envVars)
-      .where(eq(envVars.projectId, project.id))
-      .all();
-
-    const decryptedEnv = envRows.map((row) => ({
-      key: row.key,
-      value: decryptSecret(row.valueEncrypted),
-    }));
+    const decryptedEnv = getProjectBuildEnv(project.id);
 
     const op = getOperatorSettings();
     const runnerUrl = op.runner_url.replace(/\/$/, "");

@@ -237,3 +237,11 @@ export async function deleteProjectById(projectId: string, deleteCanister: boole
   const data = (await res.json()) as { ok: boolean; error?: string };
   if (!res.ok || !data.ok) throw new Error(data.error ?? "Failed to delete project");
 }
+
+export async function deleteDeploymentById(deploymentId: string) {
+  const res = await fetch(`/api/deployments/${deploymentId}`, {
+    method: "DELETE",
+  });
+  const data = (await res.json()) as { ok: boolean; error?: string };
+  if (!res.ok || !data.ok) throw new Error(data.error ?? "Failed to delete deployment");
+}

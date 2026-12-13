@@ -3,6 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { guessContentType } from "@falconcloud/icp-deployer";
 import { executeBuildJob, type BuildJobInput } from "./build-job.js";
+import { executeBundleJob, type BundleJobInput } from "./bundle-job.js";
 import { handleCanisterManage, type CanisterAction } from "./canister.js";
 import {
   HOST,
@@ -104,6 +105,20 @@ const server = http.createServer(async (req, res) => {
       }
       sendJson(res, 202, { ok: true, deploymentId: body.deploymentId });
       void executeBuildJob(body);
+      return;
+    }
+
+    if (method === "POST" && pathname === "/build-bundle") {
+      const body = await readJsonBody<BundleJobInput>(req);
+      if (!body.deploymentId || !body.callbackBaseUrl || !Array.isArray(body.files)) {
+        sendJson(res, 400, {
+          ok: false,
+          error: "deploymentId, callbackBaseUrl, and files are required",
+        });
+        return;
+      }
+      sendJson(res, 202, { ok: true, deploymentId: body.deploymentId });
+      void executeBundleJob(body);
       return;
     }
 

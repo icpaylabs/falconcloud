@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import {
   CpuGlassIcon,
   ExternalLinkGlassIcon,
@@ -10,7 +11,9 @@ import {
   GlobeGlassIcon,
   KeyGlassIcon,
   PlusGlassIcon,
+  UploadGlassIcon,
 } from "@thesvg/ui-react";
+import { toast } from "@/components/ui/sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,8 +51,36 @@ interface ProjectItem {
 }
 
 export default function ProjectsPage() {
+  const router = useRouter();
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [restoring, setRestoring] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setRestoring(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      const res = await fetch("/api/projects/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed),
+      });
+      const data = (await res.json()) as { ok: boolean; projectId?: string; error?: string };
+      if (!res.ok || !data.ok || !data.projectId) {
+        throw new Error(data.error ?? "Failed to restore backup");
+      }
+      toast.success("Project restored from backup!");
+      router.push(`/projects/${data.projectId}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Invalid backup file");
+      setRestoring(false);
+    }
+  };
 
   useEffect(() => {
     void (async () => {
@@ -79,10 +110,27 @@ export default function ProjectsPage() {
             deployment rollbacks.
           </p>
         </div>
-        <Button render={<Link href="/deploy/new" />}>
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => void handleRestoreFile(e)}
+          />
+          <Button
+            variant="outline"
+            disabled={restoring}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <UploadGlassIcon className="size-4" />
+            {restoring ? "Restoring..." : "Import Backup"}
+          </Button>
+          <Button render={<Link href="/deploy/new" />}>
             <PlusGlassIcon className="size-4" />
             New Project
           </Button>
+        </div>
       </div>
 
       {loading ? (

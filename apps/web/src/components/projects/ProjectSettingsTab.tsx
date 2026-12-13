@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -112,6 +113,39 @@ export function ProjectSettingsTab({
               Save Build Settings
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>GitHub Push Webhook (Auto-Deploy)</CardTitle>
+          <CardDescription>
+            Automatically queue a new build whenever you push to branch{" "}
+            <code className="font-mono">{settingsForm.branch || "main"}</code>.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/25 px-3 py-2 font-mono">
+            <span className="truncate">
+              {typeof window !== "undefined"
+                ? `${window.location.origin}/api/webhooks/github`
+                : "/api/webhooks/github"}
+            </span>
+            <CopyButton
+              text={
+                typeof window !== "undefined"
+                  ? `${window.location.origin}/api/webhooks/github`
+                  : "/api/webhooks/github"
+              }
+            />
+          </div>
+          <p className="text-muted-foreground">
+            In GitHub Repo → Settings → Webhooks: set Content type to{" "}
+            <code className="font-mono">application/json</code>, trigger on{" "}
+            <code className="font-mono">push</code>, and optionally set{" "}
+            <code className="font-mono">GITHUB_WEBHOOK_SECRET</code> in your server{" "}
+            <code className="font-mono">.env</code>.
+          </p>
         </CardContent>
       </Card>
 

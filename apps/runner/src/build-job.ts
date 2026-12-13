@@ -248,13 +248,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
     copyDirectoryRecursive(builtOutDir, artifactDir);
     const translatedRules = applyTranslatedIcAssets(artifactDir, projectDir, repoDir);
     if (translatedRules > 0) {
-      await sendLog(
-        callbackBaseUrl,
-        deploymentId,
-        "building",
-        "info",
-        `Translated ${translatedRules} vercel.json / netlify.toml rule(s) into .ic-assets.json5.`
-      );
+      await sendLog(callbackBaseUrl, deploymentId, "building", "info", `Translated ${translatedRules} vercel.json / netlify.toml rule(s) into .ic-assets.json5.`);
     }
     const collected = collectDirectoryAssets(artifactDir);
 

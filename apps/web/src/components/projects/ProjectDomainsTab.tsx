@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import {
-  CircleCheckGlassIcon,
   CopyGlassIcon,
   DownloadGlassIcon,
   ExternalLinkGlassIcon,
   GlobeGlassIcon,
-  RefreshCwGlassIcon,
   TrashGlassIcon,
 } from "@thesvg/ui-react";
+import { DomainActionButtons } from "@/components/projects/DomainActionButtons";
 import type { ConfirmModalConfig } from "@/components/projects/ProjectDeploymentsTab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -254,75 +253,14 @@ export function ProjectDomainsTab({
                         </p>
                       ) : null}
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void onDomainAction(d.id, "sync_well_known")}
-                        >
-                          {activeAction === `domain:${d.id}:sync_well_known` ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : null}
-                          1. Sync .well-known
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void onDomainAction(d.id, "check_dns")}
-                        >
-                          {activeAction === `domain:${d.id}:check_dns` ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : null}
-                          2. Check DNS
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void onDomainAction(d.id, "validate")}
-                        >
-                          {activeAction === `domain:${d.id}:validate` ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : null}
-                          3. Validate Gateway
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            onConfirm({
-                              title: `Issue SSL for ${d.hostname}?`,
-                              description:
-                                "Submits an ACME TLS certificate request to the IC Boundary Node. Ensure DNS records and /.well-known/ic-domains are verified first.",
-                              confirmLabel: "Issue SSL",
-                              destructive: false,
-                              onConfirm: () => onDomainAction(d.id, "register"),
-                            })
-                          }
-                        >
-                          {activeAction === `domain:${d.id}:register` ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : (
-                            <CircleCheckGlassIcon className="size-3.5" />
-                          )}
-                          4. Issue SSL
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void onDomainAction(d.id, "status")}
-                        >
-                          {activeAction === `domain:${d.id}:status` ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : (
-                            <RefreshCwGlassIcon className="size-3.5" />
-                          )}
-                          Refresh Status
-                        </Button>
-                      </div>
+                      <DomainActionButtons
+                        domainId={d.id}
+                        hostname={d.hostname}
+                        busy={busy}
+                        activeAction={activeAction}
+                        onDomainAction={onDomainAction}
+                        onConfirm={onConfirm}
+                      />
                     </div>
                   </div>
                 );

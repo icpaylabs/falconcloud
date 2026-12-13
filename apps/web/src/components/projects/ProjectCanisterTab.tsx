@@ -1,11 +1,7 @@
 "use client";
 
-import {
-  CpuGlassIcon,
-  PlusGlassIcon,
-  RefreshCwGlassIcon,
-} from "@thesvg/ui-react";
-import { CanisterSnapshotsLogs } from "@/components/projects/CanisterSnapshotsLogs";
+import { CpuGlassIcon, RefreshCwGlassIcon } from "@thesvg/ui-react";
+import { CanisterControllersSection } from "@/components/projects/CanisterControllersSection";
 import type { ConfirmModalConfig } from "@/components/projects/ProjectDeploymentsTab";
 import { TopUpCyclesPopover } from "@/components/projects/TopUpCyclesPopover";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +18,6 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
-import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
@@ -100,9 +95,15 @@ export function ProjectCanisterTab({
                             {c.canisterId}
                           </HoverCardTrigger>
                           <HoverCardContent className="w-72 text-xs">
-                            <p className="font-semibold text-foreground">Canister Endpoint</p>
-                            <p className="mt-1 font-mono text-[11px] text-primary">
-                              https://{c.canisterId}.icp0.io
+                            <p className="font-semibold text-foreground">
+                              {c.canisterType === "backend"
+                                ? "Motoko Backend Candid UI"
+                                : "Canister Endpoint"}
+                            </p>
+                            <p className="mt-1 break-all font-mono text-[11px] text-primary">
+                              {c.canisterType === "backend"
+                                ? `https://a4gq6-oaaaa-aaaab-qaa4q-cai.raw.icp0.io/?id=${c.canisterId}`
+                                : `https://${c.canisterId}.icp0.io`}
                             </p>
                             <p className="mt-1.5 leading-relaxed text-muted-foreground">
                               Controlled via <code className="font-mono">icp-cli</code> on the{" "}
@@ -111,6 +112,9 @@ export function ProjectCanisterTab({
                             </p>
                           </HoverCardContent>
                         </HoverCard>
+                        <Badge variant="outline" className="text-[10px]">
+                          {c.canisterType === "backend" ? "Backend (Motoko)" : "Frontend (Asset)"}
+                        </Badge>
                         <Badge variant="secondary">{c.network}</Badge>
                         {rt ? (
                           <Badge
@@ -209,99 +213,11 @@ export function ProjectCanisterTab({
 
                   <Separator />
 
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-semibold">Controllers &amp; Settings</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          Manage controller principals via{" "}
-                          <code className="font-mono">icp canister settings</code>.
-                        </p>
-                      </div>
-                      {rt?.moduleHash ? (
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          Module: {rt.moduleHash.slice(0, 12)}...
-                        </Badge>
-                      ) : null}
-                    </div>
-
-                    {rt?.controllers && rt.controllers.length > 0 ? (
-                      <div className="flex flex-wrap gap-2">
-                        {rt.controllers.map((ctrl) => (
-                          <div
-                            key={ctrl}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1 font-mono text-[11px]"
-                          >
-                            <span>{ctrl}</span>
-                            <button
-                              type="button"
-                              aria-label={`Remove controller ${ctrl}`}
-                              disabled={busy}
-                              onClick={() =>
-                                onConfirm({
-                                  title: "Remove Controller Principal?",
-                                  description: `Remove ${ctrl} from ${c.canisterId}. Ensure at least one controller remains or you could lose canister access.`,
-                                  confirmLabel: "Remove Controller",
-                                  destructive: true,
-                                  onConfirm: () =>
-                                    onAction(c.canisterId, "remove_controller", {
-                                      controllerPrincipal: ctrl,
-                                    }),
-                                })
-                              }
-                              className="text-muted-foreground hover:text-destructive"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-muted-foreground">
-                        Click <strong>Refresh Status</strong> above to load active controller
-                        principals.
-                      </p>
-                    )}
-
-                    <div className="flex items-center gap-2">
-                      <Input
-                        value={controllerInput}
-                        onChange={(e) => setControllerInput(e.target.value)}
-                        placeholder="Add controller principal (e.g. xxxxx-xxxxx-...-cai)"
-                        className="h-8 font-mono text-xs"
-                      />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy || !controllerInput.trim()}
-                        onClick={() =>
-                          onConfirm({
-                            title: "Add Controller Principal?",
-                            description: `Grant controller access on ${c.canisterId} to ${controllerInput.trim()}.`,
-                            confirmLabel: "Add Controller",
-                            destructive: false,
-                            onConfirm: () =>
-                              onAction(c.canisterId, "add_controller", {
-                                controllerPrincipal: controllerInput.trim(),
-                              }),
-                          })
-                        }
-                      >
-                        {activeAction === `canister:${c.canisterId}:add_controller` ? (
-                          <Spinner data-icon="inline-start" />
-                        ) : (
-                          <PlusGlassIcon className="size-3.5" />
-                        )}
-                        Add Controller
-                      </Button>
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  <CanisterSnapshotsLogs
+                  <CanisterControllersSection
                     canisterId={c.canisterId}
                     rt={rt}
+                    controllerInput={controllerInput}
+                    setControllerInput={setControllerInput}
                     busy={busy}
                     activeAction={activeAction}
                     onAction={onAction}
