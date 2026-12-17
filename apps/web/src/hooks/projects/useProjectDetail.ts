@@ -70,9 +70,12 @@ export function useProjectDetail(projectId: string) {
   const [settingsForm, setSettingsForm] = useState({
     branch: "main",
     rootDir: ".",
+    deployTarget: "frontend" as "fullstack" | "frontend" | "backend",
     installCmd: "npm install",
     buildCmd: "npm run build",
     outputDir: "dist",
+    backendDir: "backend",
+    backendCanisterName: "app",
   });
 
   const loadAll = useCallback(async () => {
@@ -82,9 +85,12 @@ export function useProjectDetail(projectId: string) {
       setSettingsForm({
         branch: pData.project.branch,
         rootDir: pData.project.rootDir,
+        deployTarget: pData.project.deployTarget ?? "frontend",
         installCmd: pData.project.installCmd,
         buildCmd: pData.project.buildCmd,
         outputDir: pData.project.outputDir,
+        backendDir: pData.project.backendDir ?? "backend",
+        backendCanisterName: pData.project.backendCanisterName ?? "app",
       });
       setDeployments(pData.deployments ?? []);
       setCanisters(pData.canisters ?? []);

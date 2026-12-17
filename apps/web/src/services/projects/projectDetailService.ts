@@ -5,11 +5,14 @@ export interface ProjectRecord {
   repoUrl: string;
   branch: string;
   rootDir: string;
+  deployTarget?: "fullstack" | "frontend" | "backend";
   framework: string;
   packageManager: string;
   installCmd: string;
   buildCmd: string;
   outputDir: string;
+  backendDir?: string;
+  backendCanisterName?: string;
 }
 
 export interface DeploymentRow {
@@ -215,9 +218,12 @@ export async function patchProjectSettings(
   settings: {
     branch: string;
     rootDir: string;
+    deployTarget?: "fullstack" | "frontend" | "backend";
     installCmd: string;
     buildCmd: string;
     outputDir: string;
+    backendDir?: string;
+    backendCanisterName?: string;
   }
 ) {
   const res = await fetch(`/api/projects/${projectId}`, {

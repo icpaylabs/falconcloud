@@ -66,6 +66,7 @@ export default function NewDeployPage() {
   const [backendEntryFile, setBackendEntryFile] = useState("backend/src/main.mo");
   const [detectingStack, setDetectingStack] = useState(false);
   const draftHydratedRef = useRef(false);
+  const userTouchedTargetRef = useRef(false);
 
   const [envMode, setEnvMode] = useState<"raw" | "table">("table");
   const [sourceMode, setSourceMode] = useState<"git" | "upload">("git");
@@ -97,6 +98,11 @@ export default function NewDeployPage() {
             buildCmd: string;
             outputDir: string;
             detectedFramework: string | null;
+            deployFrontend: boolean;
+            deployBackend: boolean;
+            backendDir: string;
+            backendCanisterName: string;
+            backendEntryFile: string;
             envMode: "raw" | "table";
             rawEnv: string;
             envRows: EnvRow[];
@@ -109,6 +115,17 @@ export default function NewDeployPage() {
           if (typeof parsed.buildCmd === "string") setBuildCmd(parsed.buildCmd);
           if (typeof parsed.outputDir === "string") setOutputDir(parsed.outputDir);
           if (typeof parsed.detectedFramework === "string") setDetectedFramework(parsed.detectedFramework);
+          if (typeof parsed.deployFrontend === "boolean") {
+            setDeployFrontend(parsed.deployFrontend);
+            userTouchedTargetRef.current = true;
+          }
+          if (typeof parsed.deployBackend === "boolean") {
+            setDeployBackend(parsed.deployBackend);
+            userTouchedTargetRef.current = true;
+          }
+          if (typeof parsed.backendDir === "string") setBackendDir(parsed.backendDir);
+          if (typeof parsed.backendCanisterName === "string") setBackendCanisterName(parsed.backendCanisterName);
+          if (typeof parsed.backendEntryFile === "string") setBackendEntryFile(parsed.backendEntryFile);
           if (parsed.envMode === "raw" || parsed.envMode === "table") setEnvMode(parsed.envMode);
           if (typeof parsed.rawEnv === "string") setRawEnv(parsed.rawEnv);
           if (Array.isArray(parsed.envRows) && parsed.envRows.length > 0) setEnvRows(parsed.envRows);
@@ -144,6 +161,11 @@ export default function NewDeployPage() {
           buildCmd,
           outputDir,
           detectedFramework,
+          deployFrontend,
+          deployBackend,
+          backendDir,
+          backendCanisterName,
+          backendEntryFile,
           envMode,
           rawEnv,
           envRows,
@@ -152,7 +174,24 @@ export default function NewDeployPage() {
     } catch {
       // ignore storage quota errors
     }
-  }, [repoUrl, branch, rootDir, projectName, installCmd, buildCmd, outputDir, detectedFramework, envMode, rawEnv, envRows]);
+  }, [
+    repoUrl,
+    branch,
+    rootDir,
+    projectName,
+    installCmd,
+    buildCmd,
+    outputDir,
+    detectedFramework,
+    deployFrontend,
+    deployBackend,
+    backendDir,
+    backendCanisterName,
+    backendEntryFile,
+    envMode,
+    rawEnv,
+    envRows,
+  ]);
 
   useEffect(() => {
     const trimmed = repoUrl.trim();
@@ -216,7 +255,9 @@ export default function NewDeployPage() {
                 entryFile: d.detectedBackend.entryFile,
                 canisterName: d.detectedBackend.canisterName,
               });
-              setDeployBackend(true);
+              if (!userTouchedTargetRef.current) {
+                setDeployBackend(true);
+              }
               setBackendDir(d.detectedBackend.backendDir || "backend");
               setBackendCanisterName(d.detectedBackend.canisterName || "app");
               setBackendEntryFile(
@@ -225,7 +266,9 @@ export default function NewDeployPage() {
               );
             } else if (d.ok) {
               setDetectedBackend(null);
-              setDeployBackend(false);
+              if (!userTouchedTargetRef.current) {
+                setDeployBackend(false);
+              }
             }
           }
         )
@@ -267,6 +310,9 @@ export default function NewDeployPage() {
 
   const handleRepoUrlChange = (val: string) => {
     const prevAuto = extractRepoName(repoUrl);
+    if (val.trim() !== repoUrl.trim()) {
+      userTouchedTargetRef.current = false;
+    }
     setRepoUrl(val);
     if (!projectName.trim() || projectName === prevAuto) {
       setProjectName(extractRepoName(val));
@@ -495,33 +541,42 @@ export default function NewDeployPage() {
               </Badge>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs">
-                <span className="font-medium">Frontend (Asset Canister)</span>
+              <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs">
+                <Label htmlFor="switch-frontend" className="cursor-pointer font-medium">
+                  Frontend (Asset Canister)
+                </Label>
                 <Switch
+                  id="switch-frontend"
                   checked={deployFrontend}
                   onCheckedChange={(checked) => {
+                    userTouchedTargetRef.current = true;
                     if (!checked && !deployBackend) {
                       setDeployBackend(true);
                     }
                     setDeployFrontend(Boolean(checked));
                   }}
                 />
-              </label>
-              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs">
-                <span className="flex items-center gap-1.5 font-medium">
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs">
+                <Label
+                  htmlFor="switch-backend"
+                  className="flex cursor-pointer items-center gap-1.5 font-medium"
+                >
                   <CpuGlassIcon className="size-3.5 text-primary" />
                   Backend (Motoko Canister)
-                </span>
+                </Label>
                 <Switch
+                  id="switch-backend"
                   checked={deployBackend}
                   onCheckedChange={(checked) => {
+                    userTouchedTargetRef.current = true;
                     if (!checked && !deployFrontend) {
                       setDeployFrontend(true);
                     }
                     setDeployBackend(Boolean(checked));
                   }}
                 />
-              </label>
+              </div>
             </div>
           </div>
 

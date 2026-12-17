@@ -103,6 +103,9 @@ export function PaymentCheckoutCard({
                 </p>
                 <p className="text-[11px] text-muted-foreground">
                   {deployment.assetCount} files • {formatBytes(deployment.totalBytes)}
+                  {paymentIntent.quoteBreakdown
+                    ? ` • ${paymentIntent.quoteBreakdown}`
+                    : ""}
                 </p>
               </HoverCardTrigger>
               <HoverCardContent className="w-72 text-xs">

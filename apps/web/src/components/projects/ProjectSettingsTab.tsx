@@ -18,9 +18,12 @@ import { Switch } from "@/components/ui/switch";
 interface SettingsFormState {
   branch: string;
   rootDir: string;
+  deployTarget: "fullstack" | "frontend" | "backend";
   installCmd: string;
   buildCmd: string;
   outputDir: string;
+  backendDir: string;
+  backendCanisterName: string;
 }
 
 interface ProjectSettingsTabProps {
@@ -57,6 +60,38 @@ export function ProjectSettingsTab({
         </CardHeader>
         <CardContent>
           <form onSubmit={(e) => void onUpdateProject(e)} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Deployment Target</Label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { value: "frontend", label: "Frontend Only" },
+                    { value: "backend", label: "Backend Only" },
+                    { value: "fullstack", label: "Full-Stack" },
+                  ] as const
+                ).map((opt) => (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    size="sm"
+                    variant={
+                      settingsForm.deployTarget === opt.value
+                        ? "secondary"
+                        : "outline"
+                    }
+                    onClick={() =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        deployTarget: opt.value,
+                      })
+                    }
+                  >
+                    {opt.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="set-branch">Git Branch</Label>

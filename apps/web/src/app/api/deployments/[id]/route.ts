@@ -73,6 +73,14 @@ export async function GET(
       }
     }
 
+    const deployTarget = project?.deployTarget ?? "frontend";
+    const quoteBreakdown =
+      deployTarget === "fullstack"
+        ? "Full-Stack (Frontend + Backend)"
+        : deployTarget === "backend"
+          ? "Backend Only (Motoko Canister)"
+          : "Frontend Only (Asset Canister)";
+
     const enrichedPayment = paymentIntent
       ? {
           ...paymentIntent,
@@ -80,6 +88,8 @@ export async function GET(
           paidIcp: formatE8sToIcp(BigInt(paymentIntent.paidE8s)),
           operatorPrincipal: op.operator_principal,
           ledgerCanisterId: op.ledger_canister_id,
+          deployTarget,
+          quoteBreakdown,
           // Raw 64-char ICP Account ID hex — natively scannable by NNS, Plug, OISY, Binance & exchanges
           qrPayload: paymentIntent.accountIdHex,
         }

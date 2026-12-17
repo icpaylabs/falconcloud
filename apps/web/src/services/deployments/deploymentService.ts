@@ -36,6 +36,8 @@ export interface PaymentIntentDetail {
   paidAt: string | null;
   operatorPrincipal: string;
   ledgerCanisterId: string;
+  deployTarget?: "fullstack" | "frontend" | "backend";
+  quoteBreakdown?: string;
   qrPayload: string;
 }
 

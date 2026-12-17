@@ -77,11 +77,15 @@ export async function PATCH(
       repoUrl: string;
       branch: string;
       rootDir: string;
+      deployTarget: "fullstack" | "frontend" | "backend";
       framework: string;
       packageManager: string;
       installCmd: string;
       buildCmd: string;
       outputDir: string;
+      backendDir: string;
+      backendCanisterName: string;
+      backendEntryFile: string | null;
     }>;
 
     const { db } = getDb();
@@ -93,16 +97,31 @@ export async function PATCH(
       );
     }
 
+    const validTarget =
+      body.deployTarget === "fullstack" ||
+      body.deployTarget === "frontend" ||
+      body.deployTarget === "backend"
+        ? body.deployTarget
+        : existing.deployTarget;
+
     const updated = {
       name: body.name?.trim() || existing.name,
       repoUrl: body.repoUrl?.trim() || existing.repoUrl,
       branch: body.branch?.trim() || existing.branch,
       rootDir: body.rootDir?.trim() || existing.rootDir,
+      deployTarget: validTarget,
       framework: body.framework?.trim() || existing.framework,
       packageManager: body.packageManager?.trim() || existing.packageManager,
       installCmd: body.installCmd ?? existing.installCmd,
       buildCmd: body.buildCmd ?? existing.buildCmd,
       outputDir: body.outputDir?.trim() || existing.outputDir,
+      backendDir: body.backendDir?.trim() || existing.backendDir,
+      backendCanisterName:
+        body.backendCanisterName?.trim() || existing.backendCanisterName,
+      backendEntryFile:
+        body.backendEntryFile !== undefined
+          ? body.backendEntryFile?.trim() || null
+          : existing.backendEntryFile,
       updatedAt: new Date(),
     };
 
