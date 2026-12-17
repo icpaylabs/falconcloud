@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import {
   BookOpenGlassIcon,
+  CoinsGlassIcon,
   FolderGit2GlassIcon,
   MoonGlassIcon,
   PlusGlassIcon,
@@ -28,10 +29,33 @@ export function Navbar() {
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [icpBalance, setIcpBalance] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/wallet", { cache: "no-store" });
+        const data = (await res.json()) as {
+          ok: boolean;
+          icpBalance?: string;
+        };
+        if (active && data.ok && data.icpBalance !== undefined) {
+          const val = Number(data.icpBalance);
+          setIcpBalance(Number.isFinite(val) ? val.toFixed(4) : data.icpBalance);
+        }
+      } catch {
+        // ignore transient network errors
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const isDark = mounted ? resolvedTheme !== "light" : true;
 
@@ -125,6 +149,26 @@ export function Navbar() {
             render={<Link href="/settings" />}
           >
             <SettingsGlassIcon className="size-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Open ICP Wallet"
+            title="ICP Wallet & CLI Console"
+            className="hidden sm:inline-flex items-center gap-1.5 font-mono text-xs"
+            render={<Link href="/wallet" />}
+          >
+            <CoinsGlassIcon className="size-3.5 text-primary" />
+            <span>{icpBalance !== null ? `${icpBalance} ICP` : "Wallet"}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="sm:hidden"
+            aria-label="Wallet"
+            render={<Link href="/wallet" />}
+          >
+            <CoinsGlassIcon className="size-4" />
           </Button>
           <StartTourButton
             variant="ghost"

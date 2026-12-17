@@ -115,6 +115,7 @@ export const DEPLOYMENT_PHASES = [
 export const NAV_ITEMS = [
   { href: "/", label: "Overview" },
   { href: "/projects", label: "Projects" },
+  { href: "/wallet", label: "Wallet" },
   { href: "/guide", label: "Guide" },
   { href: "/settings", label: "Settings" },
 ] as const;
