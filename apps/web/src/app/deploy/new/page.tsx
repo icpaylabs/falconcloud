@@ -343,11 +343,13 @@ export default function NewDeployPage() {
           envEntries: effectiveEnvEntries,
         }),
       });
-      const data = (await res.json()) as {
-        ok: boolean;
-        deploymentId?: string;
-        error?: string;
-      };
+      const rawText = await res.text();
+      let data: { ok?: boolean; deploymentId?: string; error?: string } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+      } catch {
+        throw new Error(rawText || `Server error (${res.status})`);
+      }
       if (!res.ok || !data.ok || !data.deploymentId) {
         throw new Error(data.error ?? "Failed to start deployment");
       }

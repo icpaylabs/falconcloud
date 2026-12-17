@@ -65,7 +65,7 @@ export function BackendSettingsCard({
           <Label className="text-xs text-muted-foreground">Backend Runtime</Label>
           <div className="flex h-9 items-center justify-between rounded-lg border border-input bg-background/60 px-3">
             <span className="font-mono text-xs text-foreground">
-              Motoko (icp / mops)
+              Motoko
             </span>
             <Badge variant="outline" className="font-mono text-[10px]">
               {canisterName || "app"}
