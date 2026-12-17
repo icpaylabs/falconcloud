@@ -4,8 +4,10 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { RocketGlassIcon } from "@thesvg/ui-react";
 import { FrameworkBadge } from "@/components/framework-badge";
+import { ProjectAssetsTab } from "@/components/projects/ProjectAssetsTab";
 import { ProjectBackupTab } from "@/components/projects/ProjectBackupTab";
 import { ProjectCanisterTab } from "@/components/projects/ProjectCanisterTab";
+import { ProjectControllersTab } from "@/components/projects/ProjectControllersTab";
 import {
   ProjectDeploymentsTab,
   type ConfirmModalConfig,
@@ -183,11 +185,30 @@ function ProjectDetailContent() {
               canisterRuntime={state.canisterRuntime}
               topupCycles={state.topupCycles}
               setTopupCycles={state.setTopupCycles}
+              busy={state.busy}
+              activeAction={state.activeAction}
+              onAction={state.handleCanisterAction}
+              onConfirm={setConfirmModal}
+            />
+          ) : null}
+
+          {section === "controllers" ? (
+            <ProjectControllersTab
+              canisters={state.canisters}
+              canisterRuntime={state.canisterRuntime}
               controllerInput={state.controllerInput}
               setControllerInput={state.setControllerInput}
               busy={state.busy}
               activeAction={state.activeAction}
               onAction={state.handleCanisterAction}
+              onConfirm={setConfirmModal}
+            />
+          ) : null}
+
+          {section === "assets" ? (
+            <ProjectAssetsTab
+              projectId={state.project.id}
+              canisters={state.canisters}
               onConfirm={setConfirmModal}
             />
           ) : null}

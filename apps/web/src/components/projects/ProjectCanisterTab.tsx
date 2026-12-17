@@ -1,7 +1,6 @@
 "use client";
 
 import { CpuGlassIcon, RefreshCwGlassIcon } from "@thesvg/ui-react";
-import { CanisterControllersSection } from "@/components/projects/CanisterControllersSection";
 import type { ConfirmModalConfig } from "@/components/projects/ProjectDeploymentsTab";
 import { TopUpCyclesPopover } from "@/components/projects/TopUpCyclesPopover";
 import { Badge } from "@/components/ui/badge";
@@ -34,8 +33,6 @@ interface ProjectCanisterTabProps {
   canisterRuntime: Record<string, CanisterRuntimeInfo>;
   topupCycles: string;
   setTopupCycles: (v: string) => void;
-  controllerInput: string;
-  setControllerInput: (v: string) => void;
   busy: boolean;
   activeAction: string | null;
   onAction: (
@@ -51,8 +48,6 @@ export function ProjectCanisterTab({
   canisterRuntime,
   topupCycles,
   setTopupCycles,
-  controllerInput,
-  setControllerInput,
   busy,
   activeAction,
   onAction,
@@ -210,19 +205,6 @@ export function ProjectCanisterTab({
                       }
                     />
                   </div>
-
-                  <Separator />
-
-                  <CanisterControllersSection
-                    canisterId={c.canisterId}
-                    rt={rt}
-                    controllerInput={controllerInput}
-                    setControllerInput={setControllerInput}
-                    busy={busy}
-                    activeAction={activeAction}
-                    onAction={onAction}
-                    onConfirm={onConfirm}
-                  />
                 </div>
               );
             })}
