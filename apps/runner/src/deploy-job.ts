@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { collectDirectoryAssets } from "@falconcloud/icp-deployer";
+import {
+  collectDirectoryAssets,
+  deployDirectoryToAssetCanister,
+  loadIcpCliIdentity,
+} from "@falconcloud/icp-deployer";
 import { ARTIFACTS_DIR, WORK_DIR } from "./config.js";
 import { copyDirectoryRecursive } from "./git.js";
 import { deployMotokoBackendCanister } from "./motoko-deploy.js";
@@ -187,26 +191,68 @@ export async function executeDeployJob(input: DeployJobInput): Promise<void> {
       "uploading_assets"
     );
 
-    const deployArgs = isExistingCanister
-      ? ["deploy", "site", "--network", "ic", "--yes"]
-      : ["deploy", "site", "--network", "ic", "--with-cycles", "1200000000000", "--yes"];
+    let mainnetCanisterId = isExistingCanister ? input.canisterId!.trim() : "";
+    let liveUrl = mainnetCanisterId ? `https://${mainnetCanisterId}.icp0.io` : "";
+    let deployedViaSdk = false;
 
-    const deployCmd = await runProcess("dfx", deployArgs, {
-      cwd: dfxDir,
-      onLine: (line) => {
-        void sendLog(callbackBaseUrl, deploymentId, "uploading_assets", "info", line);
-      },
-    });
-
-    if (deployCmd.code !== 0) {
-      throw new Error(`ICP Mainnet deploy failed (exit ${deployCmd.code}): ${deployCmd.stderr.trim() || deployCmd.stdout.trim()}`);
+    if (isExistingCanister && mainnetCanisterId) {
+      const operatorIdentity = loadIcpCliIdentity();
+      if (operatorIdentity) {
+        try {
+          await sendLog(
+            callbackBaseUrl,
+            deploymentId,
+            "uploading_assets",
+            "info",
+            `Uploading ${collected.assets.length} assets to ${mainnetCanisterId} via @icp-sdk/core (SHA-256 diff + chunked batch)...`,
+            "uploading_assets"
+          );
+          const sdkRes = await deployDirectoryToAssetCanister({
+            canisterId: mainnetCanisterId,
+            host: input.icHost || "https://icp-api.io",
+            identity: operatorIdentity,
+            dirPath: siteOutDir,
+            onProgress: (evt) => {
+              void sendLog(callbackBaseUrl, deploymentId, evt.phase, "info", evt.message, evt.phase);
+            },
+          });
+          liveUrl = sdkRes.liveUrl;
+          deployedViaSdk = true;
+        } catch (sdkErr) {
+          const msg = sdkErr instanceof Error ? sdkErr.message : String(sdkErr);
+          await sendLog(
+            callbackBaseUrl,
+            deploymentId,
+            "uploading_assets",
+            "warn",
+            `@icp-sdk/core direct upload fallback (${msg}); retrying via dfx...`
+          );
+        }
+      }
     }
 
-    const idRes = await runProcess("dfx", ["canister", "id", "site", "--network", "ic"], { cwd: dfxDir });
-    const mainnetCanisterId = idRes.stdout.trim();
-    if (!mainnetCanisterId) throw new Error("Could not read deployed mainnet canister ID");
+    if (!deployedViaSdk) {
+      const deployArgs = isExistingCanister
+        ? ["deploy", "site", "--network", "ic", "--yes"]
+        : ["deploy", "site", "--network", "ic", "--with-cycles", "1200000000000", "--yes"];
 
-    const liveUrl = `https://${mainnetCanisterId}.icp0.io`;
+      const deployCmd = await runProcess("dfx", deployArgs, {
+        cwd: dfxDir,
+        onLine: (line) => {
+          void sendLog(callbackBaseUrl, deploymentId, "uploading_assets", "info", line);
+        },
+      });
+
+      if (deployCmd.code !== 0) {
+        throw new Error(`ICP Mainnet deploy failed (exit ${deployCmd.code}): ${deployCmd.stderr.trim() || deployCmd.stdout.trim()}`);
+      }
+
+      const idRes = await runProcess("dfx", ["canister", "id", "site", "--network", "ic"], { cwd: dfxDir });
+      mainnetCanisterId = idRes.stdout.trim();
+      if (!mainnetCanisterId) throw new Error("Could not read deployed mainnet canister ID");
+
+      liveUrl = `https://${mainnetCanisterId}.icp0.io`;
+    }
 
     await sendLog(
       callbackBaseUrl,

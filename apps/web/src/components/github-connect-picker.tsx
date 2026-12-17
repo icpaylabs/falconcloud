@@ -181,7 +181,9 @@ export function GitHubConnectPicker({
       return;
     }
     setPendingRepo(repo.htmlUrl);
-    router.push("/deploy/new");
+    const params = new URLSearchParams({ repo: repo.htmlUrl });
+    if (repo.defaultBranch) params.set("branch", repo.defaultBranch);
+    router.push(`/deploy/new?${params.toString()}`);
   };
 
   return (

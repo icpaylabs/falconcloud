@@ -74,7 +74,11 @@ export default function HomePage() {
     e.preventDefault();
     setNavigating(true);
     const cleaned = repoUrl.trim();
-    if (cleaned) setPendingRepo(cleaned);
+    if (cleaned) {
+      setPendingRepo(cleaned);
+      router.push(`/deploy/new?repo=${encodeURIComponent(cleaned)}`);
+      return;
+    }
     router.push("/deploy/new");
   };
 

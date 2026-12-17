@@ -11,9 +11,20 @@ import {
   GlobeGlassIcon,
   KeyGlassIcon,
   PlusGlassIcon,
+  TrashGlassIcon,
   UploadGlassIcon,
 } from "@thesvg/ui-react";
 import { toast } from "@/components/ui/sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,7 +66,30 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [restoring, setRestoring] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ProjectItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleDeleteProject = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/projects/${deleteTarget.id}?deleteCanister=false`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error ?? "Failed to delete project");
+      }
+      setProjects((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      toast.success(`Deleted ${deleteTarget.name}`);
+      setDeleteTarget(null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -238,21 +272,63 @@ export default function ProjectsPage() {
                 <div className="flex items-center justify-between pt-1">
                   <Button variant="secondary" size="sm" render={<Link href={`/projects/${p.id}`} />}>Manage Project</Button>
 
-                  {p.latestDeployment?.liveUrl ? (
-                    <Button variant="outline" size="sm" render={<a href={p.latestDeployment.liveUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                       />}>
-                        Visit Site
-                        <ExternalLinkGlassIcon className="size-3.5" />
+                  <div className="flex items-center gap-2">
+                    {p.latestDeployment?.liveUrl ? (
+                      <Button variant="outline" size="sm" render={<a href={p.latestDeployment.liveUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                         />}>
+                          Visit Site
+                          <ExternalLinkGlassIcon className="size-3.5" />
+                        </Button>
+                    ) : null}
+                    {!p.latestDeployment ||
+                    ["failed", "cancelled", "expired"].includes(p.latestDeployment.status) ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8 text-muted-foreground hover:text-destructive"
+                        aria-label={`Delete ${p.name}`}
+                        title={`Delete ${p.name}`}
+                        onClick={() => setDeleteTarget(p)}
+                      >
+                        <TrashGlassIcon className="size-4" />
                       </Button>
-                  ) : null}
+                    ) : null}
+                  </div>
                 </div>
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Project &ldquo;{deleteTarget?.name}&rdquo;?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the project and its deployment history from FalconCloud.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={() => void handleDeleteProject()}
+            >
+              {deleting ? "Deleting..." : "Delete Project"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

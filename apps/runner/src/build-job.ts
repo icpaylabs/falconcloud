@@ -179,6 +179,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       );
       const compiledBackend = await compileMotokoBackend({
         repoDir,
+        backendDir: motokoBackend.backendDir,
         canisterName: motokoBackend.canisterName ?? "backend",
         entryFile: motokoBackend.entryFile,
         hasFalconYaml: motokoBackend.hasFalconYaml,

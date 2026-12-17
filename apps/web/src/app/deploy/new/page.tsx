@@ -68,10 +68,14 @@ export default function NewDeployPage() {
   const [deploying, setDeploying] = useState(false);
 
   useEffect(() => {
-    const pending = consumePendingRepo();
+    const params = new URLSearchParams(window.location.search);
+    const queryRepo = params.get("repo")?.trim();
+    const queryBranch = params.get("branch")?.trim();
+    const pending = queryRepo || consumePendingRepo();
     if (pending) {
       setRepoUrl(pending);
       setProjectName(extractRepoName(pending));
+      if (queryBranch) setBranch(queryBranch);
     } else {
       try {
         const saved = localStorage.getItem(DRAFT_KEY);
