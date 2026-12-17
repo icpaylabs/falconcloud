@@ -32,6 +32,7 @@ export async function POST(
       totalBytes?: number;
       manifestHash?: string;
       hasBackend?: boolean;
+      hasFrontend?: boolean;
     };
 
     const { db } = getDb();
@@ -86,9 +87,9 @@ export async function POST(
     const existingBackend = mainnetCanisters.find((c) => c.canisterType === "backend");
 
     // Fresh canister needs >= 1.25 TC; upgrade needs >= 0.35 TC
-    const frontendTcycles = existingAsset ? 0.35 : 1.25;
+    const frontendTcycles = body.hasFrontend === false ? 0 : existingAsset ? 0.35 : 1.25;
     const backendTcycles = body.hasBackend ? (existingBackend ? 0.35 : 1.25) : 0;
-    const targetTcycles = frontendTcycles + backendTcycles;
+    const targetTcycles = Math.max(0.35, frontendTcycles + backendTcycles);
 
     const quote = quoteDeploymentCost({
       totalBytes: body.totalBytes ?? 0,

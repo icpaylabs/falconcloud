@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { collectDirectoryAssets } from "@falconcloud/icp-deployer";
@@ -26,9 +27,13 @@ export interface BuildJobInput {
   repoUrl: string;
   branch: string;
   rootDir: string;
+  deployTarget?: "fullstack" | "frontend" | "backend";
   installCmd: string;
   buildCmd: string;
   outputDir: string;
+  backendDir?: string;
+  backendCanisterName?: string;
+  backendEntryFile?: string;
   envVars: Array<{ key: string; value: string }>;
   callbackBaseUrl: string;
   githubToken?: string;
@@ -138,7 +143,14 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       );
     }
 
-    const installCmd = hasPackageJson ? input.installCmd?.trim() || detected.installCmd : "";
+    const deployTarget = input.deployTarget ?? "frontend";
+    const shouldBuildFrontend = deployTarget !== "backend";
+    const shouldBuildBackend = deployTarget !== "frontend";
+
+    const installCmd =
+      shouldBuildFrontend && hasPackageJson
+        ? input.installCmd?.trim() || detected.installCmd
+        : "";
     if (installCmd) {
       await sendLog(callbackBaseUrl, deploymentId, "installing", "info", `Running: ${installCmd}`, "installing");
       const installRes = await runProcess(installCmd, [], {
@@ -161,13 +173,38 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
         deploymentId,
         "installing",
         "info",
-        "Static project detected — skipping package installation.",
+        shouldBuildFrontend
+          ? "Static project detected — skipping package installation."
+          : "Backend-only target — skipping frontend npm install.",
         "installing"
       );
     }
 
     if (signal.aborted) return;
-    const motokoBackend = detectMotokoBackend(repoDir);
+    const detectedBackend = shouldBuildBackend ? detectMotokoBackend(repoDir) : null;
+    const motokoBackend = shouldBuildBackend
+      ? detectedBackend ??
+        (deployTarget === "backend"
+          ? {
+              detected: true,
+              backendDir: input.backendDir?.trim() || "backend",
+              canisterName: input.backendCanisterName?.trim() || "app",
+              entryFile:
+                input.backendEntryFile?.trim() ||
+                `${input.backendDir?.trim() || "backend"}/src/main.mo`,
+              hasIcpYaml: fs.existsSync(path.join(repoDir, "icp.yaml")),
+              hasFalconYaml: fs.existsSync(path.join(repoDir, "falcon.yaml")),
+              hasMopsToml:
+                fs.existsSync(path.join(repoDir, "mops.toml")) ||
+                fs.existsSync(
+                  path.join(repoDir, input.backendDir?.trim() || "backend", "mops.toml")
+                ),
+            }
+          : null)
+      : null;
+
+    let compiledBackendWasmBytes = 0;
+    let compiledBackendWasmHash = "";
     if (motokoBackend) {
       await sendLog(
         callbackBaseUrl,
@@ -179,9 +216,10 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       );
       const compiledBackend = await compileMotokoBackend({
         repoDir,
-        backendDir: motokoBackend.backendDir,
-        canisterName: motokoBackend.canisterName ?? "backend",
-        entryFile: motokoBackend.entryFile,
+        backendDir: input.backendDir?.trim() || motokoBackend.backendDir,
+        canisterName:
+          input.backendCanisterName?.trim() || motokoBackend.canisterName || "backend",
+        entryFile: input.backendEntryFile?.trim() || motokoBackend.entryFile,
         hasFalconYaml: motokoBackend.hasFalconYaml,
         hasIcpYaml: motokoBackend.hasIcpYaml,
         hasMopsToml: motokoBackend.hasMopsToml,
@@ -191,10 +229,11 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       });
       const backendCacheDir = path.join(ARTIFACTS_DIR, deploymentId, "backend");
       fs.mkdirSync(backendCacheDir, { recursive: true });
-      fs.copyFileSync(
-        compiledBackend.wasmPath,
-        path.join(backendCacheDir, `${compiledBackend.canisterName}.wasm`)
-      );
+      const destWasm = path.join(backendCacheDir, `${compiledBackend.canisterName}.wasm`);
+      fs.copyFileSync(compiledBackend.wasmPath, destWasm);
+      const wasmBuf = fs.readFileSync(destWasm);
+      compiledBackendWasmBytes = wasmBuf.length;
+      compiledBackendWasmHash = crypto.createHash("sha256").update(wasmBuf).digest("hex");
       if (compiledBackend.didPath) {
         fs.copyFileSync(
           compiledBackend.didPath,
@@ -206,11 +245,29 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
         deploymentId,
         "building",
         "success",
-        `Motoko backend (${compiledBackend.canisterName}.wasm) compiled and verified cleanly.`
+        `Motoko backend (${compiledBackend.canisterName}.wasm, ${(compiledBackendWasmBytes / 1024).toFixed(1)} KB) compiled and verified cleanly.`
       );
     }
 
     if (signal.aborted) return;
+
+    if (!shouldBuildFrontend) {
+      for (const file of envFilesCreated) {
+        if (fs.existsSync(file)) fs.rmSync(file, { force: true });
+      }
+      fs.rmSync(repoDir, { recursive: true, force: true });
+      await flushLogBatch(deploymentId);
+      await emitCallback(callbackBaseUrl, `/api/deployments/${deploymentId}/build-ready`, {
+        commitSha,
+        assetCount: 1,
+        totalBytes: compiledBackendWasmBytes,
+        manifestHash: compiledBackendWasmHash,
+        hasBackend: true,
+        hasFrontend: false,
+      });
+      return;
+    }
+
     const buildCmd = hasPackageJson ? input.buildCmd?.trim() || detected.buildCmd : "";
     if (buildCmd) {
       await sendLog(callbackBaseUrl, deploymentId, "building", "info", `Running: ${buildCmd}`, "building");
@@ -275,6 +332,7 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       totalBytes: collected.totalBytes,
       manifestHash: collected.manifestHash,
       hasBackend: Boolean(motokoBackend),
+      hasFrontend: true,
     });
   } catch (err) {
     for (const file of envFilesCreated) {

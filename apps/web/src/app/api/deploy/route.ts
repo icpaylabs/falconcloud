@@ -7,6 +7,7 @@ import {
   eq,
   getDb,
   projects,
+  type DeployTarget,
 } from "@falconcloud/db";
 import {
   appendDeploymentLog,
@@ -35,9 +36,13 @@ export async function POST(req: Request) {
       repoUrl?: string;
       branch?: string;
       rootDir?: string;
+      deployTarget?: DeployTarget;
       installCmd?: string;
       buildCmd?: string;
       outputDir?: string;
+      backendDir?: string;
+      backendCanisterName?: string;
+      backendEntryFile?: string;
       githubToken?: string;
       envEntries?: Array<{ key: string; value: string }>;
     };
@@ -54,9 +59,18 @@ export async function POST(req: Request) {
     const now = new Date();
     const branch = body.branch?.trim() || "main";
     const rootDir = body.rootDir?.trim() || ".";
+    const deployTarget: DeployTarget =
+      body.deployTarget === "fullstack" ||
+      body.deployTarget === "backend" ||
+      body.deployTarget === "frontend"
+        ? body.deployTarget
+        : "frontend";
     const installCmd = body.installCmd?.trim() || "npm install";
     const buildCmd = body.buildCmd?.trim() || "npm run build";
     const outputDir = body.outputDir?.trim() || "dist";
+    const backendDir = body.backendDir?.trim() || "backend";
+    const backendCanisterName = body.backendCanisterName?.trim() || "app";
+    const backendEntryFile = body.backendEntryFile?.trim() || null;
 
     // Prevent duplicate projects for the same repository URL
     const targetKey = normalizeRepoKey(repoUrl);
@@ -93,9 +107,13 @@ export async function POST(req: Request) {
           name: projectName,
           branch,
           rootDir,
+          deployTarget,
           installCmd,
           buildCmd,
           outputDir,
+          backendDir,
+          backendCanisterName,
+          backendEntryFile,
           updatedAt: now,
         })
         .where(eq(projects.id, projectId))
@@ -120,11 +138,15 @@ export async function POST(req: Request) {
           repoUrl,
           branch,
           rootDir,
+          deployTarget,
           framework: "unknown",
           packageManager: "npm",
           installCmd,
           buildCmd,
           outputDir,
+          backendDir,
+          backendCanisterName,
+          backendEntryFile,
           createdAt: now,
           updatedAt: now,
         })
@@ -193,9 +215,13 @@ export async function POST(req: Request) {
         repoUrl,
         branch,
         rootDir,
+        deployTarget,
         installCmd,
         buildCmd,
         outputDir,
+        backendDir,
+        backendCanisterName,
+        backendEntryFile,
         envVars: cleanEnvEntries.map((e) => ({
           key: e.key.trim(),
           value: e.value,

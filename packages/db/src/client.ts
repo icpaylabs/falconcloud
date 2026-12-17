@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS projects (
   install_cmd TEXT NOT NULL DEFAULT 'npm install',
   build_cmd TEXT NOT NULL DEFAULT 'npm run build',
   output_dir TEXT NOT NULL DEFAULT 'dist',
+  deploy_target TEXT NOT NULL DEFAULT 'frontend',
+  backend_dir TEXT NOT NULL DEFAULT 'backend',
+  backend_canister_name TEXT NOT NULL DEFAULT 'app',
+  backend_entry_file TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -196,6 +200,23 @@ export function initializeDatabase(sqlite: Database.Database): void {
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.exec(INITIAL_SCHEMA_SQL);
+
+  // Safe idempotent column migrations for existing SQLite databases
+  const projectCols = sqlite
+    .prepare(`PRAGMA table_info(projects)`)
+    .all() as Array<{ name: string }>;
+  const existingColNames = new Set(projectCols.map((c) => c.name));
+  const missingProjectCols: Array<[string, string]> = [
+    ["deploy_target", "TEXT NOT NULL DEFAULT 'frontend'"],
+    ["backend_dir", "TEXT NOT NULL DEFAULT 'backend'"],
+    ["backend_canister_name", "TEXT NOT NULL DEFAULT 'app'"],
+    ["backend_entry_file", "TEXT"],
+  ];
+  for (const [col, def] of missingProjectCols) {
+    if (!existingColNames.has(col)) {
+      sqlite.exec(`ALTER TABLE projects ADD COLUMN ${col} ${def}`);
+    }
+  }
 
   const now = Date.now();
   const insertSetting = sqlite.prepare(

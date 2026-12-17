@@ -33,6 +33,9 @@ export const PAYMENT_INTENT_STATUSES = [
 
 export type PaymentIntentStatus = (typeof PAYMENT_INTENT_STATUSES)[number];
 
+export const DEPLOY_TARGETS = ["fullstack", "frontend", "backend"] as const;
+export type DeployTarget = (typeof DEPLOY_TARGETS)[number];
+
 export const projects = sqliteTable(
   "projects",
   {
@@ -42,11 +45,18 @@ export const projects = sqliteTable(
     repoUrl: text("repo_url").notNull(),
     branch: text("branch").notNull().default("main"),
     rootDir: text("root_dir").notNull().default("."),
+    deployTarget: text("deploy_target")
+      .$type<DeployTarget>()
+      .notNull()
+      .default("frontend"),
     framework: text("framework").notNull().default("unknown"),
     packageManager: text("package_manager").notNull().default("npm"),
     installCmd: text("install_cmd").notNull().default("npm install"),
     buildCmd: text("build_cmd").notNull().default("npm run build"),
     outputDir: text("output_dir").notNull().default("dist"),
+    backendDir: text("backend_dir").notNull().default("backend"),
+    backendCanisterName: text("backend_canister_name").notNull().default("app"),
+    backendEntryFile: text("backend_entry_file"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

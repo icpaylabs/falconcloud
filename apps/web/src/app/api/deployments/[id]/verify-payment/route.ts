@@ -5,6 +5,7 @@ import {
   getDb,
   paymentIntents,
   projectCanisters,
+  projects,
 } from "@falconcloud/db";
 import {
   evaluatePaymentTransition,
@@ -215,6 +216,12 @@ export async function POST(
       message: `ICP payment verified (${observedE8s.toString()} e8s >= ${expectedE8s.toString()} e8s). Auto-continuing on-chain Asset Canister deployment...`,
     });
 
+    const project = db
+      .select({ deployTarget: projects.deployTarget })
+      .from(projects)
+      .where(eq(projects.id, deployment.projectId))
+      .get();
+
     const projectIcCanisters = db
       .select()
       .from(projectCanisters)
@@ -233,6 +240,7 @@ export async function POST(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         deploymentId: id,
+        deployTarget: project?.deployTarget ?? "frontend",
         canisterId: existingAsset?.canisterId,
         backendCanisterId: existingBackend?.canisterId,
         icHost: op.ic_host,

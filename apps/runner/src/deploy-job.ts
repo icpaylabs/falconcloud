@@ -12,6 +12,7 @@ import { emitCallback, flushLogBatch, runProcess, sendLog } from "./process.js";
 
 export interface DeployJobInput {
   deploymentId: string;
+  deployTarget?: "fullstack" | "frontend" | "backend";
   canisterId?: string;
   backendCanisterId?: string;
   icHost: string;
@@ -39,11 +40,20 @@ export async function executeDeployJob(input: DeployJobInput): Promise<void> {
 
   const dfxDir = path.join(WORK_DIR, `mainnet-${deploymentId}`);
 
+  const deployTarget = input.deployTarget ?? "frontend";
+  const backendArtifactDir = path.join(ARTIFACTS_DIR, deploymentId, "backend");
+  const backendWasmFile = fs.existsSync(backendArtifactDir)
+    ? fs.readdirSync(backendArtifactDir).find((f) => f.endsWith(".wasm"))
+    : undefined;
+
   try {
-    if (!artifactDir) {
+    if (deployTarget !== "backend" && !artifactDir) {
       throw new Error(
         `Built artifact not found for deployment ${deploymentId} (manifest ${input.manifestHash ?? "none"})`
       );
+    }
+    if (deployTarget === "backend" && !backendWasmFile) {
+      throw new Error(`Compiled backend WASM not found for deployment ${deploymentId}`);
     }
 
     await sendLog(
@@ -83,12 +93,8 @@ export async function executeDeployJob(input: DeployJobInput): Promise<void> {
     const isExistingCanister = Boolean(
       input.canisterId && !input.canisterId.endsWith("-aaaab-cai")
     );
-    const backendArtifactDir = path.join(ARTIFACTS_DIR, deploymentId, "backend");
-    const backendWasmFile = fs.existsSync(backendArtifactDir)
-      ? fs.readdirSync(backendArtifactDir).find((f) => f.endsWith(".wasm"))
-      : undefined;
     const minRequiredTc =
-      (isExistingCanister ? 0.35 : 1.25) +
+      (deployTarget !== "backend" ? (isExistingCanister ? 0.35 : 1.25) : 0) +
       (backendWasmFile ? (input.backendCanisterId ? 0.35 : 1.25) : 0);
 
     if (currentTc < minRequiredTc) {
@@ -159,6 +165,31 @@ export async function executeDeployJob(input: DeployJobInput): Promise<void> {
         },
       });
       deployedBackendCanisterId = deployedBackend.canisterId;
+    }
+
+    if (deployTarget === "backend" && deployedBackendCanisterId) {
+      const candidUrl = `https://a4gq6-oaaaa-aaaab-qaa4q-cai.raw.icp0.io/?id=${deployedBackendCanisterId}`;
+      const wasmBytes = fs.statSync(path.join(backendArtifactDir, backendWasmFile!)).size;
+      await sendLog(
+        callbackBaseUrl,
+        deploymentId,
+        "committing",
+        "success",
+        `Motoko Backend Canister deployed 100% On-Chain! Canister: ${deployedBackendCanisterId} — Candid UI: ${candidUrl}`,
+        "live"
+      );
+      await flushLogBatch(deploymentId);
+      await emitCallback(callbackBaseUrl, `/api/deployments/${deploymentId}/deploy-complete`, {
+        backendCanisterId: deployedBackendCanisterId,
+        liveUrl: candidUrl,
+        assetCount: 1,
+        totalBytes: wasmBytes,
+        manifestHash: input.manifestHash,
+        cyclesFunded: input.cyclesQuoted ?? "1250000000000",
+        backendCyclesFunded: input.cyclesQuoted ?? "1250000000000",
+        network: "ic",
+      });
+      return;
     }
 
     fs.rmSync(dfxDir, { recursive: true, force: true });

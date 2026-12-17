@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  CpuGlassIcon,
   FolderGit2GlassIcon,
   GitBranchGlassIcon,
 } from "@thesvg/ui-react";
 import { parseEnvText, scanEnvVariables } from "@falconcloud/stack-detector/env";
+import { BackendSettingsCard } from "@/components/deploy/BackendSettingsCard";
 import { BuildSettingsAccordion } from "@/components/deploy/BuildSettingsAccordion";
 import { DeployEnvCard, type EnvRow } from "@/components/deploy/DeployEnvCard";
 import {
@@ -24,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { consumePendingRepo } from "@/lib/pending-repo";
@@ -56,6 +59,11 @@ export default function NewDeployPage() {
     entryFile: string | null;
     canisterName: string | null;
   } | null>(null);
+  const [deployFrontend, setDeployFrontend] = useState(true);
+  const [deployBackend, setDeployBackend] = useState(false);
+  const [backendDir, setBackendDir] = useState("backend");
+  const [backendCanisterName, setBackendCanisterName] = useState("app");
+  const [backendEntryFile, setBackendEntryFile] = useState("backend/src/main.mo");
   const [detectingStack, setDetectingStack] = useState(false);
   const draftHydratedRef = useRef(false);
 
@@ -208,8 +216,16 @@ export default function NewDeployPage() {
                 entryFile: d.detectedBackend.entryFile,
                 canisterName: d.detectedBackend.canisterName,
               });
+              setDeployBackend(true);
+              setBackendDir(d.detectedBackend.backendDir || "backend");
+              setBackendCanisterName(d.detectedBackend.canisterName || "app");
+              setBackendEntryFile(
+                d.detectedBackend.entryFile ||
+                  `${d.detectedBackend.backendDir || "backend"}/src/main.mo`
+              );
             } else if (d.ok) {
               setDetectedBackend(null);
+              setDeployBackend(false);
             }
           }
         )
@@ -299,6 +315,13 @@ export default function NewDeployPage() {
       toast.error("Repository URL is required");
       return;
     }
+    const deployTarget =
+      deployFrontend && deployBackend
+        ? "fullstack"
+        : deployBackend
+          ? "backend"
+          : "frontend";
+
     setDeploying(true);
     try {
       const res = await fetch("/api/deploy", {
@@ -309,9 +332,13 @@ export default function NewDeployPage() {
           repoUrl: cleanedUrl,
           branch: branch.trim() || "main",
           rootDir: rootDir.trim() || ".",
+          deployTarget,
           installCmd: installCmd.trim() || "npm install",
           buildCmd: buildCmd.trim() || "npm run build",
           outputDir: outputDir.trim() || "dist",
+          backendDir: backendDir.trim() || "backend",
+          backendCanisterName: backendCanisterName.trim() || "app",
+          backendEntryFile: backendEntryFile.trim() || undefined,
           githubToken: githubToken.trim() || undefined,
           envEntries: effectiveEnvEntries,
         }),
@@ -451,56 +478,129 @@ export default function NewDeployPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="root-dir" className="text-xs text-muted-foreground">
-                Root Directory
-              </Label>
-              <div className="relative">
-                <FolderGit2GlassIcon className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-                <Input
-                  id="root-dir"
-                  value={rootDir}
-                  onChange={(e) => setRootDir(e.target.value)}
-                  placeholder="./"
-                  className="pl-8 font-mono text-xs"
-                />
-              </div>
+          {/* Deploy Target Switches */}
+          <div className="rounded-xl border border-border/70 bg-muted/20 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+              <span className="text-xs font-medium text-muted-foreground">
+                Deployment Targets
+              </span>
+              <Badge variant="outline" className="font-mono text-[10px]">
+                {deployFrontend && deployBackend
+                  ? "Full-Stack (2 Canisters)"
+                  : deployBackend
+                    ? "Backend Only (1 Canister)"
+                    : "Frontend Only (1 Canister)"}
+              </Badge>
             </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Framework Preset</Label>
-              <div className="flex h-9 items-center justify-between rounded-lg border border-input bg-background/60 px-3">
-                {detectingStack ? (
-                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Spinner className="size-3.5" />
-                    Detecting...
-                  </span>
-                ) : detectedFramework ? (
-                  <FrameworkBadge
-                    framework={detectedFramework === "static" ? "static-html" : detectedFramework}
-                    className="bg-transparent px-0 text-xs"
-                  />
-                ) : (
-                  <span className="text-xs text-muted-foreground">Auto-detect</span>
-                )}
-              </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs">
+                <span className="font-medium">Frontend (Asset Canister)</span>
+                <Switch
+                  checked={deployFrontend}
+                  onCheckedChange={(checked) => {
+                    if (!checked && !deployBackend) {
+                      setDeployBackend(true);
+                    }
+                    setDeployFrontend(Boolean(checked));
+                  }}
+                />
+              </label>
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <CpuGlassIcon className="size-3.5 text-primary" />
+                  Backend (Motoko Canister)
+                </span>
+                <Switch
+                  checked={deployBackend}
+                  onCheckedChange={(checked) => {
+                    if (!checked && !deployFrontend) {
+                      setDeployFrontend(true);
+                    }
+                    setDeployBackend(Boolean(checked));
+                  }}
+                />
+              </label>
             </div>
           </div>
 
-          <div className="space-y-3 pt-1">
-            <BuildSettingsAccordion
-              installCmd={installCmd}
-              setInstallCmd={setInstallCmd}
-              buildCmd={buildCmd}
-              setBuildCmd={setBuildCmd}
-              outputDir={outputDir}
-              setOutputDir={setOutputDir}
-              githubConnected={githubConnected}
-              githubToken={githubToken}
-              setGithubToken={setGithubToken}
-            />
+          {deployFrontend ? (
+            <div className="space-y-4 rounded-xl border border-border/70 bg-muted/15 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FolderGit2GlassIcon className="size-4 text-primary" />
+                  <span className="text-sm font-medium">
+                    Frontend (Asset Canister)
+                  </span>
+                </div>
+                <Badge variant="secondary" className="font-mono text-[10px]">
+                  {detectedFramework ? "Auto-Detected" : "Static / SPA"}
+                </Badge>
+              </div>
 
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="root-dir" className="text-xs text-muted-foreground">
+                    Root Directory
+                  </Label>
+                  <div className="relative">
+                    <FolderGit2GlassIcon className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+                    <Input
+                      id="root-dir"
+                      value={rootDir}
+                      onChange={(e) => setRootDir(e.target.value)}
+                      placeholder="./"
+                      className="pl-8 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Framework Preset</Label>
+                  <div className="flex h-9 items-center justify-between rounded-lg border border-input bg-background/60 px-3">
+                    {detectingStack ? (
+                      <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Spinner className="size-3.5" />
+                        Detecting...
+                      </span>
+                    ) : detectedFramework ? (
+                      <FrameworkBadge
+                        framework={detectedFramework === "static" ? "static-html" : detectedFramework}
+                        className="bg-transparent px-0 text-xs"
+                      />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Auto-detect</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <BuildSettingsAccordion
+                installCmd={installCmd}
+                setInstallCmd={setInstallCmd}
+                buildCmd={buildCmd}
+                setBuildCmd={setBuildCmd}
+                outputDir={outputDir}
+                setOutputDir={setOutputDir}
+                githubConnected={githubConnected}
+                githubToken={githubToken}
+                setGithubToken={setGithubToken}
+              />
+            </div>
+          ) : null}
+
+          {deployBackend ? (
+            <BackendSettingsCard
+              backendDir={backendDir}
+              setBackendDir={setBackendDir}
+              canisterName={backendCanisterName}
+              setCanisterName={setBackendCanisterName}
+              entryFile={backendEntryFile}
+              setEntryFile={setBackendEntryFile}
+              detected={Boolean(detectedBackend)}
+            />
+          ) : null}
+
+          <div className="space-y-3 pt-1">
             <DeployEnvCard
               envMode={envMode}
               rawEnv={rawEnv}
