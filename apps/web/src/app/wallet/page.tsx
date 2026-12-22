@@ -18,6 +18,7 @@ import {
 } from "@thesvg/ui-react";
 import { toast } from "sonner";
 import { QrCode } from "@/components/qr-code";
+import { AlertConfirmation } from "@/components/ui/alert-confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCycles } from "@/lib/utils";
 
@@ -84,6 +86,13 @@ export default function WalletPage() {
   const [transferAmount, setTransferAmount] = useState("");
   const [cyclesReceiver, setCyclesReceiver] = useState("");
   const [cyclesAmount, setCyclesAmount] = useState("0.5t");
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    destructive?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   const loadWallet = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -180,9 +189,11 @@ export default function WalletPage() {
             onClick={() => void loadWallet(true)}
             disabled={refreshing}
           >
-            <RefreshCwGlassIcon
-              className={`size-3.5 ${refreshing ? "animate-spin" : ""}`}
-            />
+            {refreshing ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RefreshCwGlassIcon data-icon="inline-start" />
+            )}
             Refresh Balances
           </Button>
           <Button
@@ -414,13 +425,23 @@ export default function WalletPage() {
                           className="h-7 text-xs shrink-0"
                           disabled={busyAction !== null}
                           onClick={() =>
-                            void runAction(
-                              "switch_identity",
-                              { action: "switch_identity", name: id.name },
-                              `Switched to ${id.name}`
-                            )
+                            setConfirmAction({
+                              title: `Switch Active Identity to "${id.name}"?`,
+                              description: `Active icp-cli principal will change to ${id.principal}. Future deployments and wallet commands will use this identity.`,
+                              confirmLabel: "Switch Identity",
+                              onConfirm: async () => {
+                                await runAction(
+                                  "switch_identity",
+                                  { action: "switch_identity", name: id.name },
+                                  `Switched to ${id.name}`
+                                );
+                              },
+                            })
                           }
                         >
+                          {busyAction === "switch_identity" ? (
+                            <Spinner data-icon="inline-start" />
+                          ) : null}
                           Set Active
                         </Button>
                       ) : null}
@@ -458,7 +479,11 @@ export default function WalletPage() {
                   size="sm"
                   disabled={busyAction !== null || !newIdentityName.trim()}
                 >
-                  <PlusGlassIcon className="size-3.5" />
+                  {busyAction === "create_identity" ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <PlusGlassIcon data-icon="inline-start" />
+                  )}
                   Create
                 </Button>
               </form>
@@ -546,14 +571,25 @@ export default function WalletPage() {
                       Number(mintIcpAmount) <= 0
                     }
                     onClick={() =>
-                      void runAction(
-                        "mint_cycles",
-                        { action: "mint_cycles", icpAmount: mintIcpAmount },
-                        "Converted ICP to Cycles"
-                      )
+                      setConfirmAction({
+                        title: `Mint Cycles from ${mintIcpAmount} ICP?`,
+                        description: `Converts ${mintIcpAmount} ICP from your mainnet wallet into Cycles Ledger balance${estimatedMintTc ? ` (~${estimatedMintTc} TC)` : ""}. This on-chain transaction cannot be reversed.`,
+                        confirmLabel: "Confirm Mint Cycles",
+                        onConfirm: async () => {
+                          await runAction(
+                            "mint_cycles",
+                            { action: "mint_cycles", icpAmount: mintIcpAmount },
+                            "Converted ICP to Cycles"
+                          );
+                        },
+                      })
                     }
                   >
-                    <FlameGlassIcon className="size-4" />
+                    {busyAction === "mint_cycles" ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <FlameGlassIcon data-icon="inline-start" />
+                    )}
                     {busyAction === "mint_cycles"
                       ? "Minting Cycles on Mainnet..."
                       : `Mint Cycles (${mintIcpAmount || "0"} ICP)`}
@@ -607,23 +643,34 @@ export default function WalletPage() {
                       !transferAmount.trim()
                     }
                     onClick={() =>
-                      void runAction(
-                        "transfer_icp",
-                        {
-                          action: "transfer_icp",
-                          receiver: transferReceiver,
-                          amount: transferAmount,
+                      setConfirmAction({
+                        title: `Send ${transferAmount} ICP?`,
+                        description: `Transfers ${transferAmount} ICP (+ 0.0001 ICP ledger fee) to ${transferReceiver.trim()}. Mainnet ledger transfers are irreversible.`,
+                        confirmLabel: "Confirm Send ICP",
+                        destructive: true,
+                        onConfirm: async () => {
+                          const ok = await runAction(
+                            "transfer_icp",
+                            {
+                              action: "transfer_icp",
+                              receiver: transferReceiver,
+                              amount: transferAmount,
+                            },
+                            "ICP Transfer Sent"
+                          );
+                          if (ok) {
+                            setTransferAmount("");
+                            setTransferReceiver("");
+                          }
                         },
-                        "ICP Transfer Sent"
-                      ).then((ok) => {
-                        if (ok) {
-                          setTransferAmount("");
-                          setTransferReceiver("");
-                        }
                       })
                     }
                   >
-                    <SendGlassIcon className="size-4" />
+                    {busyAction === "transfer_icp" ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <SendGlassIcon data-icon="inline-start" />
+                    )}
                     {busyAction === "transfer_icp"
                       ? "Sending ICP..."
                       : "Send ICP"}
@@ -716,18 +763,29 @@ export default function WalletPage() {
                       !cyclesAmount.trim()
                     }
                     onClick={() =>
-                      void runAction(
-                        "transfer_cycles",
-                        {
-                          action: "transfer_cycles",
-                          receiver: cyclesReceiver,
-                          amount: cyclesAmount,
+                      setConfirmAction({
+                        title: `Transfer ${cyclesAmount} Cycles?`,
+                        description: `Sends ${cyclesAmount} cycles from your Cycles Ledger to ${cyclesReceiver.trim()}.`,
+                        confirmLabel: "Confirm Top-Up",
+                        onConfirm: async () => {
+                          await runAction(
+                            "transfer_cycles",
+                            {
+                              action: "transfer_cycles",
+                              receiver: cyclesReceiver,
+                              amount: cyclesAmount,
+                            },
+                            "Cycles Transferred"
+                          );
                         },
-                        "Cycles Transferred"
-                      )
+                      })
                     }
                   >
-                    <CpuGlassIcon className="size-4" />
+                    {busyAction === "transfer_cycles" ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <CpuGlassIcon data-icon="inline-start" />
+                    )}
                     {busyAction === "transfer_cycles"
                       ? "Transferring Cycles..."
                       : `Top-Up ${cyclesAmount || "0"} Cycles`}
@@ -812,6 +870,24 @@ export default function WalletPage() {
           )}
         </CardContent>
       </Card>
+
+      <AlertConfirmation
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        title={confirmAction?.title ?? ""}
+        description={confirmAction?.description ?? ""}
+        confirmLabel={confirmAction?.confirmLabel ?? "Confirm"}
+        destructive={confirmAction?.destructive}
+        busy={busyAction !== null}
+        onConfirm={async () => {
+          if (!confirmAction) return;
+          const fn = confirmAction.onConfirm;
+          setConfirmAction(null);
+          await fn();
+        }}
+      />
     </div>
   );
 }

@@ -9,10 +9,10 @@ import {
   EyeOffGlassIcon,
   GitBranchGlassIcon,
   KeyGlassIcon,
-  LoaderCircleGlassIcon,
   RefreshCwGlassIcon,
 } from "@thesvg/ui-react";
 import { GitHubRepoList } from "@/components/github/GitHubRepoList";
+import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -246,9 +246,11 @@ export function GitHubConnectPicker({
                       disabled={loading || busy}
                       onClick={() => void loadConnection(true)}
                     >
-                      <RefreshCwGlassIcon
-                        className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-                      />
+                      {loading ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <RefreshCwGlassIcon data-icon="inline-start" />
+                      )}
                       Refresh
                     </Button>
                     <Button
@@ -332,7 +334,10 @@ export function GitHubConnectPicker({
                 </div>
                 <Button type="submit" size="sm" className="h-8 text-xs" disabled={busy}>
                   {busy ? (
-                    <LoaderCircleGlassIcon className="size-3.5 animate-spin" />
+                    <>
+                      <Spinner data-icon="inline-start" />
+                      Authorizing...
+                    </>
                   ) : (
                     "Authorize & Save"
                   )}
@@ -342,8 +347,8 @@ export function GitHubConnectPicker({
           ) : null}
 
           {loading ? (
-            <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">
-              <LoaderCircleGlassIcon className="mr-2 size-4 animate-spin" />
+            <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+              <Spinner />
               Loading GitHub repositories...
             </div>
           ) : connected ? (

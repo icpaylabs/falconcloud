@@ -21,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/sonner";
+import { Spinner } from "@/components/ui/spinner";
 import { formatBytes } from "@/lib/utils";
 import type { CanisterRow } from "@/services/projects/projectDetailService";
 
@@ -139,9 +140,11 @@ export function ProjectAssetsTab({
               disabled={loading}
               onClick={() => void loadAssets()}
             >
-              <RefreshCwGlassIcon
-                className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-              />
+              {loading ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <RefreshCwGlassIcon data-icon="inline-start" />
+              )}
               Refresh Assets
             </Button>
           ) : null}

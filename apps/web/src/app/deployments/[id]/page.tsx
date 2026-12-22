@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import {
   CircleAlertGlassIcon,
-  LoaderCircleGlassIcon,
   RefreshCwGlassIcon,
   XGlassIcon,
 } from "@thesvg/ui-react";
@@ -14,16 +13,7 @@ import { LiveSuccessCard } from "@/components/deployments/LiveSuccessCard";
 import { PaymentCheckoutCard } from "@/components/deployments/PaymentCheckoutCard";
 import { PipelineSteps } from "@/components/deployments/PipelineSteps";
 import { StatusBadge } from "@/components/status-badge";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AlertConfirmation } from "@/components/ui/alert-confirmation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -105,9 +95,9 @@ export default function DeploymentDetailPage() {
             <>
               <Button size="sm" onClick={() => void handleRedeploy()} disabled={redeploying}>
                 {redeploying ? (
-                  <LoaderCircleGlassIcon className="h-3.5 w-3.5 animate-spin" />
+                  <Spinner data-icon="inline-start" />
                 ) : (
-                  <RefreshCwGlassIcon className="h-3.5 w-3.5" />
+                  <RefreshCwGlassIcon data-icon="inline-start" />
                 )}
                 Redeploy
               </Button>
@@ -144,9 +134,9 @@ export default function DeploymentDetailPage() {
               {project ? (
                 <Button size="sm" onClick={() => void handleRedeploy()} disabled={redeploying}>
                   {redeploying ? (
-                    <LoaderCircleGlassIcon className="h-3.5 w-3.5 animate-spin" />
+                    <Spinner data-icon="inline-start" />
                   ) : (
-                    <RefreshCwGlassIcon className="h-3.5 w-3.5" />
+                    <RefreshCwGlassIcon data-icon="inline-start" />
                   )}
                   Retry / Redeploy
                 </Button>
@@ -188,43 +178,20 @@ export default function DeploymentDetailPage() {
         onCopyLogs={(text) => void copyText(text, "Logs")}
       />
 
-      <AlertDialog
+      <AlertConfirmation
         open={confirmCancelOpen}
-        onOpenChange={(open) => {
-          if (!open && !cancelling) setConfirmCancelOpen(false);
+        onOpenChange={setConfirmCancelOpen}
+        title="Cancel this deployment?"
+        description={`This cancels deployment ${deploymentId} and expires its pending ICP payment quote. You can redeploy anytime.`}
+        confirmLabel={cancelling ? "Cancelling..." : "Confirm Cancel"}
+        cancelLabel="Keep Running"
+        destructive
+        busy={cancelling}
+        onConfirm={async () => {
+          await handleCancelDeployment();
+          setConfirmCancelOpen(false);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this deployment?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This cancels deployment{" "}
-              <span className="font-mono text-foreground">{deploymentId}</span> and expires its
-              pending ICP payment quote. You can redeploy anytime.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={cancelling}>Keep Running</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={cancelling}
-              onClick={async () => {
-                await handleCancelDeployment();
-                setConfirmCancelOpen(false);
-              }}
-            >
-              {cancelling ? (
-                <>
-                  <Spinner data-icon="inline-start" />
-                  Cancelling...
-                </>
-              ) : (
-                "Confirm Cancel"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </div>
   );
 }

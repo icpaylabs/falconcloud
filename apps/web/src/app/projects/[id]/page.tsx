@@ -22,16 +22,7 @@ import {
   type ProjectSection,
 } from "@/components/projects/ProjectSidebarNav";
 import { ProjectSnapshotsLogsTab } from "@/components/projects/ProjectSnapshotsLogsTab";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AlertConfirmation } from "@/components/ui/alert-confirmation";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -263,34 +254,23 @@ function ProjectDetailContent() {
         </div>
       </div>
 
-      <AlertDialog
+      <AlertConfirmation
         open={Boolean(confirmModal)}
         onOpenChange={(open) => {
-          if (!open && !state.busy) setConfirmModal(null);
+          if (!open) setConfirmModal(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{confirmModal?.title}</AlertDialogTitle>
-            <AlertDialogDescription>{confirmModal?.description}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={state.busy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant={confirmModal?.destructive ? "destructive" : "default"}
-              disabled={state.busy}
-              onClick={async () => {
-                if (!confirmModal) return;
-                const fn = confirmModal.onConfirm;
-                setConfirmModal(null);
-                await fn();
-              }}
-            >
-              {confirmModal?.confirmLabel}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={confirmModal?.title ?? ""}
+        description={confirmModal?.description ?? ""}
+        confirmLabel={confirmModal?.confirmLabel ?? "Confirm"}
+        destructive={confirmModal?.destructive}
+        busy={state.busy}
+        onConfirm={async () => {
+          if (!confirmModal) return;
+          const fn = confirmModal.onConfirm;
+          setConfirmModal(null);
+          await fn();
+        }}
+      />
     </div>
   );
 }

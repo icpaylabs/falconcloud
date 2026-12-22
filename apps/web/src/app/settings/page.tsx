@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import {
   CircleCheckGlassIcon,
-  LoaderCircleGlassIcon,
   RefreshCwGlassIcon,
   SaveGlassIcon,
   ServerGlassIcon,
   ShieldGlassIcon,
 } from "@thesvg/ui-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -199,7 +199,11 @@ export default function SettingsPage() {
                 disabled={loadingRate}
                 onClick={() => void fetchRate(true)}
               >
-                <RefreshCwGlassIcon className={`size-3.5 ${loadingRate ? "animate-spin" : ""}`} />
+                {loadingRate ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <RefreshCwGlassIcon data-icon="inline-start" />
+                )}
                 Refresh Rate
               </Button>
             </div>
@@ -248,9 +252,9 @@ export default function SettingsPage() {
         <div className="flex justify-end">
           <Button type="submit" disabled={saving}>
             {saving ? (
-              <LoaderCircleGlassIcon className="size-4 animate-spin" />
+              <Spinner data-icon="inline-start" />
             ) : (
-              <SaveGlassIcon className="size-4" />
+              <SaveGlassIcon data-icon="inline-start" />
             )}
             Save Settings
           </Button>
