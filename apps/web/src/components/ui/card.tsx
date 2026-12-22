@@ -12,7 +12,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card relative flex flex-col gap-(--card-spacing) overflow-hidden rounded-[20px] border border-black/10 bg-gradient-to-b from-white via-white to-stone-50/90 py-(--card-spacing) text-sm text-card-foreground ring-1 ring-inset ring-black/[0.03] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.8),0_2px_10px_-3px_rgba(0,0,0,0.06)] [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] dark:border-white/[0.08] dark:from-neutral-900/95 dark:via-neutral-900/90 dark:to-stone-950/95 dark:ring-white/[0.05] dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07),0_8px_24px_-6px_rgba(0,0,0,0.5)] *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        "group/card relative flex flex-col gap-(--card-spacing) overflow-hidden rounded-(--radius) border border-border/80 bg-gradient-to-b from-card via-card to-muted/40 py-(--card-spacing) text-sm text-card-foreground ring-1 ring-inset ring-foreground/[0.04] shadow-[inset_0_1px_0_0_color-mix(in_oklch,var(--foreground)_8%,transparent),0_2px_10px_-3px_rgba(0,0,0,0.08)] [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] dark:shadow-[inset_0_1px_0_0_color-mix(in_oklch,var(--foreground)_7%,transparent),0_8px_24px_-6px_rgba(0,0,0,0.5)] *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
         className
       )}
       {...props}
@@ -94,7 +94,7 @@ function TextureSeparator({ className, ...props }: React.ComponentProps<"div">) 
     <div
       data-slot="texture-separator"
       className={cn(
-        "w-full border-t border-black/[0.06] shadow-[0_1px_0_0_rgba(255,255,255,0.6)] dark:border-white/[0.06] dark:shadow-[0_1px_0_0_rgba(0,0,0,0.45)]",
+        "w-full border-t border-border/60 shadow-[0_1px_0_0_color-mix(in_oklch,var(--foreground)_4%,transparent)]",
         className
       )}
       {...props}
