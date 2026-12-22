@@ -874,7 +874,7 @@ export default function WalletPage() {
       <AlertConfirmation
         open={Boolean(confirmAction)}
         onOpenChange={(open) => {
-          if (!open) setConfirmAction(null);
+          if (!open && busyAction === null) setConfirmAction(null);
         }}
         title={confirmAction?.title ?? ""}
         description={confirmAction?.description ?? ""}
@@ -884,8 +884,11 @@ export default function WalletPage() {
         onConfirm={async () => {
           if (!confirmAction) return;
           const fn = confirmAction.onConfirm;
-          setConfirmAction(null);
-          await fn();
+          try {
+            await fn();
+          } finally {
+            setConfirmAction(null);
+          }
         }}
       />
     </div>

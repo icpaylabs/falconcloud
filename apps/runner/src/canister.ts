@@ -119,6 +119,22 @@ export async function handleCanisterManage(
   }
 
   if (body.action === "delete") {
+    const localPreview = path.join(PREVIEW_DIR, canisterId);
+    if (fs.existsSync(localPreview)) fs.rmSync(localPreview, { recursive: true, force: true });
+
+    if (body.network === "local-preview" || canisterId.endsWith("-aaaab-cai")) {
+      sendJson(res, 200, {
+        ok: true,
+        action: "delete",
+        canisterId,
+        status: "Deleted",
+        reclaimedCycles: "0",
+        cyclesBalance: "0",
+        raw: "Local preview canister removed.",
+      });
+      return;
+    }
+
     let reclaimedCycles: string | null = null;
     try {
       reclaimedCycles = (await fetchStatus()).cyclesBalance;
@@ -130,8 +146,6 @@ export async function handleCanisterManage(
       ["canister", "delete", canisterId, ...netArgs],
       "Failed to delete canister via icp-cli"
     );
-    const localPreview = path.join(PREVIEW_DIR, canisterId);
-    if (fs.existsSync(localPreview)) fs.rmSync(localPreview, { recursive: true, force: true });
     sendJson(res, 200, {
       ok: true,
       action: "delete",

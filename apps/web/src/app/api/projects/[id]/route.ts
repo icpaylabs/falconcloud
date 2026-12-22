@@ -168,6 +168,9 @@ export async function DELETE(
         "http://127.0.0.1:4001";
 
       for (const c of canisters) {
+        if (c.network === "local-preview" || c.canisterId.endsWith("-aaaab-cai")) {
+          continue;
+        }
         const res = await fetch(`${runnerUrl}/canister/manage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },

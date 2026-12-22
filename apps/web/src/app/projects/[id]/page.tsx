@@ -257,7 +257,7 @@ function ProjectDetailContent() {
       <AlertConfirmation
         open={Boolean(confirmModal)}
         onOpenChange={(open) => {
-          if (!open) setConfirmModal(null);
+          if (!open && !state.busy) setConfirmModal(null);
         }}
         title={confirmModal?.title ?? ""}
         description={confirmModal?.description ?? ""}
@@ -267,8 +267,11 @@ function ProjectDetailContent() {
         onConfirm={async () => {
           if (!confirmModal) return;
           const fn = confirmModal.onConfirm;
-          setConfirmModal(null);
-          await fn();
+          try {
+            await fn();
+          } finally {
+            setConfirmModal(null);
+          }
         }}
       />
     </div>

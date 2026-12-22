@@ -15,16 +15,7 @@ import {
   UploadGlassIcon,
 } from "@thesvg/ui-react";
 import { toast } from "@/components/ui/sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { AlertConfirmation } from "@/components/ui/alert-confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -304,31 +295,18 @@ export default function ProjectsPage() {
         </div>
       )}
 
-      <AlertDialog
+      <AlertConfirmation
         open={Boolean(deleteTarget)}
         onOpenChange={(open) => {
           if (!open && !deleting) setDeleteTarget(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Project &ldquo;{deleteTarget?.name}&rdquo;?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the project and its deployment history from FalconCloud.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleDeleteProject()}
-            >
-              {deleting ? "Deleting..." : "Delete Project"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={`Delete Project "${deleteTarget?.name ?? ""}"?`}
+        description="This permanently removes the project and its deployment history from FalconCloud."
+        confirmLabel={deleting ? "Deleting..." : "Delete Project"}
+        destructive
+        busy={deleting}
+        onConfirm={handleDeleteProject}
+      />
     </div>
   );
 }

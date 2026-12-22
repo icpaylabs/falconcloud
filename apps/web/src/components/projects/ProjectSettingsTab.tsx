@@ -13,6 +13,7 @@ import {
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 
 interface SettingsFormState {
@@ -144,8 +145,12 @@ export function ProjectSettingsTab({
             </div>
 
             <Button type="submit" size="sm" disabled={busy}>
-              <SaveGlassIcon className="size-3.5" />
-              Save Build Settings
+              {busy ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <SaveGlassIcon className="size-3.5" />
+              )}
+              {busy ? "Saving..." : "Save Build Settings"}
             </Button>
           </form>
         </CardContent>
@@ -219,8 +224,12 @@ export function ProjectSettingsTab({
               })
             }
           >
-            <TrashGlassIcon className="size-3.5" />
-            Delete Project
+            {busy ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <TrashGlassIcon className="size-3.5" />
+            )}
+            {busy ? "Deleting..." : "Delete Project"}
           </Button>
         </CardContent>
       </Card>

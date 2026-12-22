@@ -180,7 +180,9 @@ export default function DeploymentDetailPage() {
 
       <AlertConfirmation
         open={confirmCancelOpen}
-        onOpenChange={setConfirmCancelOpen}
+        onOpenChange={(open) => {
+          if (!open && !cancelling) setConfirmCancelOpen(false);
+        }}
         title="Cancel this deployment?"
         description={`This cancels deployment ${deploymentId} and expires its pending ICP payment quote. You can redeploy anytime.`}
         confirmLabel={cancelling ? "Cancelling..." : "Confirm Cancel"}
