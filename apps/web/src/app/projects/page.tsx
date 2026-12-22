@@ -18,6 +18,7 @@ import { toast } from "@/components/ui/sonner";
 import { AlertConfirmation } from "@/components/ui/alert-confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Card,
   CardContent,
@@ -99,7 +100,7 @@ export default function ProjectsPage() {
       if (!res.ok || !data.ok || !data.projectId) {
         throw new Error(data.error ?? "Failed to restore backup");
       }
-      toast.success("Project restored from backup!");
+      toast.success("Project restored from backup");
       router.push(`/projects/${data.projectId}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Invalid backup file");
@@ -130,9 +131,7 @@ export default function ProjectsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
           <p className="text-sm text-muted-foreground">
-            Manage your on-chain ICP websites, encrypted{" "}
-            <code className="text-xs">.env</code> vaults, custom domains, and
-            deployment rollbacks.
+            Manage on-chain canisters, environment variables, custom domains, and rollbacks.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -148,7 +147,11 @@ export default function ProjectsPage() {
             disabled={restoring}
             onClick={() => fileInputRef.current?.click()}
           >
-            <UploadGlassIcon className="size-4" />
+            {restoring ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <UploadGlassIcon className="size-4" />
+            )}
             {restoring ? "Restoring..." : "Import Backup"}
           </Button>
           <Button render={<Link href="/deploy/new" />}>
@@ -168,12 +171,12 @@ export default function ProjectsPage() {
           <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
             <FolderGit2GlassIcon className="size-10 text-muted-foreground" />
             <div>
-              <p className="font-semibold">No projects deployed yet</p>
+              <p className="font-semibold">No projects yet</p>
               <p className="text-xs text-muted-foreground">
-                Paste a GitHub repository URL to deploy your first site on-chain.
+                Deploy a GitHub repository to create your first project.
               </p>
             </div>
-            <Button size="sm" render={<Link href="/deploy/new" />}>Deploy First Repo</Button>
+            <Button size="sm" render={<Link href="/deploy/new" />}>New Project</Button>
           </CardContent>
         </Card>
       ) : (

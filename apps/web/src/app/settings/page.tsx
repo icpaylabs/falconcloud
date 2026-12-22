@@ -102,10 +102,9 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Operator Settings</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">
-          Configure your self-hosted FalconCloud runner, ICP Ledger connection,
-          and cycles pricing quote parameters.
+          Configure build runner, ICP Ledger, and cycles pricing.
         </p>
       </div>
 
@@ -148,7 +147,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="ic_host">IC Host (Mainnet or Local Replica)</Label>
+              <Label htmlFor="ic_host">IC Host</Label>
               <Input
                 id="ic_host"
                 value={form.ic_host}
@@ -171,7 +170,7 @@ export default function SettingsPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="operator_principal">
-                Operator Deposit Principal (Owner of Derived Subaccounts)
+                Operator Deposit Principal
               </Label>
               <Input
                 id="operator_principal"
@@ -190,7 +189,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
                 <ShieldGlassIcon className="size-4 text-primary" />
-                Live CMC Cycles Rate &amp; Vault Security
+                Cycles Rate &amp; Vault
               </CardTitle>
               <Button
                 type="button"

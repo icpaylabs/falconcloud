@@ -94,19 +94,18 @@ export default function HomePage() {
         <div className="mx-auto flex max-w-3xl flex-col items-center space-y-5 text-center">
           <Badge variant="secondary">
             <CpuGlassIcon className="size-3.5" />
-            Open-Source Self-Hostable • 100% TypeScript • Zero Motoko Required
+            Open-Source • 100% TypeScript • On-Chain ICP
           </Badge>
 
           <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-5xl">
-            Paste a GitHub Repo.{" "}
-            <span className="whitespace-nowrap text-primary">Deploy 100% On-Chain.</span>
+            Paste a GitHub Repository.{" "}
+            <span className="whitespace-nowrap text-primary">Deploy On-Chain.</span>
           </h1>
 
           <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
-            Auto-detect Next.js, Vite, Astro, CRA, or Static HTML. Encrypt your{" "}
-            <code className="rounded bg-muted px-1.5 py-0.5 text-sm">.env</code> vault, watch live
-            build logs, pay exact cycles via ICP QR code, and go live on an ICP Asset Canister
-            automatically.
+            Auto-detect frameworks, encrypt{" "}
+            <code className="rounded bg-muted px-1.5 py-0.5 text-sm">.env</code> variables, monitor
+            live builds, and deploy directly to Internet Computer canisters.
           </p>
 
           <form
@@ -169,21 +168,21 @@ export default function HomePage() {
             <CardTitle className="text-3xl font-bold">{projectCount}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Managed in local SQLite (Drizzle ORM)
+            Stored in local SQLite
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Live On-Chain Deployments</CardDescription>
+            <CardDescription>Live Deployments</CardDescription>
             <CardTitle className="text-3xl font-bold text-success">{liveCount}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Served directly from ICP Asset Canisters
+            Served from ICP canisters
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription>Build Runner Status</CardDescription>
+            <CardDescription>Build Runner</CardDescription>
             <CardTitle className="flex items-center gap-2 text-xl font-bold">
               {runnerHealthy === null ? (
                 "Checking..."
