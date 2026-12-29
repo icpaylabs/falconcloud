@@ -13,6 +13,7 @@ on:
 jobs:
   build-and-publish:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: macos-latest
@@ -52,8 +53,12 @@ jobs:
             const path = require("path");
             const { execFileSync } = require("child_process");
             const dir = "apps/desktop/release";
-            const files = fs.readdirSync(dir).filter(f => /\.(dmg|zip|exe|yml|blockmap)$/.test(f));
+            const files = fs.readdirSync(dir).filter(f => /^(latest.*\.yml)$|\.(dmg|zip|exe|blockmap)$/.test(f));
             for (const f of files) {
-              execFileSync("npx", ["--yes", "wrangler", "r2", "object", "put", `icfalcon/icpay/downloads/${f}`, "--file", path.join(dir, f), "--remote"], { stdio: "inherit" });
+              execFileSync(
+                "npx",
+                ["--yes", "wrangler", "r2", "object", "put", `icfalcon/icpay/downloads/${f}`, "--file", path.join(dir, f), "--remote"],
+                { stdio: "inherit", shell: process.platform === "win32" }
+              );
             }
           '
