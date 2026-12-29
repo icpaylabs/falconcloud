@@ -23,7 +23,7 @@
     {
       "from": "../web/.next",
       "to": "app/apps/web/.next",
-      "filter": ["**/*"]
+      "filter": ["**/*", "!cache/**"]
     },
     {
       "from": "../web/public",
