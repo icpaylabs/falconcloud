@@ -16,6 +16,7 @@ jobs:
           node-version: "22"
           cache: "npm"
       - run: npm install
+      - run: npm run build --workspace=@falconcloud/db --workspace=@falconcloud/stack-detector --workspace=@falconcloud/icp-deployer
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

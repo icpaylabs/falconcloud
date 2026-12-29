@@ -15,7 +15,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos-14
+          - os: macos-latest
             cmd: npm run dist:mac --workspace=@falconcloud/desktop
           - os: windows-latest
             cmd: npm run dist:win --workspace=@falconcloud/desktop
@@ -37,7 +37,7 @@ jobs:
         run: ${{ matrix.cmd }}
 
       - name: Upload Artifacts + latest*.yml to Cloudflare R2
-        if: env.CLOUDFLARE_API_TOKEN != ''
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
