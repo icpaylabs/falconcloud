@@ -20,6 +20,7 @@ export interface ProjectSummary {
   slug: string;
   repoUrl: string;
   framework: string;
+  deployTarget?: "fullstack" | "frontend" | "backend";
 }
 
 export interface PaymentIntentDetail {

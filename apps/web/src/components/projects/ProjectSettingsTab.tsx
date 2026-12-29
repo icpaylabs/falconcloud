@@ -103,46 +103,80 @@ export function ProjectSettingsTab({
                   className="font-mono text-xs"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="set-root">Root Directory</Label>
-                <Input
-                  id="set-root"
-                  value={settingsForm.rootDir}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, rootDir: e.target.value })}
-                  className="font-mono text-xs"
-                />
-              </div>
+              {settingsForm.deployTarget !== "backend" ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-root">Root Directory</Label>
+                  <Input
+                    id="set-root"
+                    value={settingsForm.rootDir}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, rootDir: e.target.value })}
+                    className="font-mono text-xs"
+                  />
+                </div>
+              ) : null}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="set-install">Install Command</Label>
-                <Input
-                  id="set-install"
-                  value={settingsForm.installCmd}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, installCmd: e.target.value })}
-                  className="font-mono text-xs"
-                />
+            {settingsForm.deployTarget !== "backend" ? (
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-install">Install Command</Label>
+                  <Input
+                    id="set-install"
+                    value={settingsForm.installCmd}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, installCmd: e.target.value })}
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-build">Build Command</Label>
+                  <Input
+                    id="set-build"
+                    value={settingsForm.buildCmd}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, buildCmd: e.target.value })}
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-out">Output Directory</Label>
+                  <Input
+                    id="set-out"
+                    value={settingsForm.outputDir}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, outputDir: e.target.value })}
+                    className="font-mono text-xs"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="set-build">Build Command</Label>
-                <Input
-                  id="set-build"
-                  value={settingsForm.buildCmd}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, buildCmd: e.target.value })}
-                  className="font-mono text-xs"
-                />
+            ) : null}
+
+            {settingsForm.deployTarget !== "frontend" ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-backend-dir">Backend Directory</Label>
+                  <Input
+                    id="set-backend-dir"
+                    value={settingsForm.backendDir}
+                    onChange={(e) =>
+                      setSettingsForm({ ...settingsForm, backendDir: e.target.value })
+                    }
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="set-backend-canister">Backend Canister Name</Label>
+                  <Input
+                    id="set-backend-canister"
+                    value={settingsForm.backendCanisterName}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        backendCanisterName: e.target.value,
+                      })
+                    }
+                    className="font-mono text-xs"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="set-out">Output Directory</Label>
-                <Input
-                  id="set-out"
-                  value={settingsForm.outputDir}
-                  onChange={(e) => setSettingsForm({ ...settingsForm, outputDir: e.target.value })}
-                  className="font-mono text-xs"
-                />
-              </div>
-            </div>
+            ) : null}
 
             <Button type="submit" size="sm" disabled={busy}>
               {busy ? (

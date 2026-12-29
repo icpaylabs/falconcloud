@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -74,40 +75,49 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       input.githubToken
     );
 
+    const deployTarget = input.deployTarget ?? "frontend";
+    const shouldBuildFrontend = deployTarget !== "backend";
+    const shouldBuildBackend = deployTarget !== "frontend";
+
     let effectiveRootDir = rootDir;
-    const rootHasManifest =
-      fs.existsSync(path.join(repoDir, "package.json")) ||
-      fs.existsSync(path.join(repoDir, "index.html"));
-    if (effectiveRootDir === "." && !rootHasManifest) {
-      const candidates = discoverFrontendRootDirs(repoDir);
-      if (candidates.length > 0) {
-        effectiveRootDir = candidates[0].path;
-        await sendLog(
-          callbackBaseUrl,
-          deploymentId,
-          "cloning",
-          "info",
-          `[Auto-Detect] Selected frontend directory: ${effectiveRootDir}/`
-        );
+    if (shouldBuildFrontend) {
+      const rootHasManifest =
+        fs.existsSync(path.join(repoDir, "package.json")) ||
+        fs.existsSync(path.join(repoDir, "index.html"));
+      if (effectiveRootDir === "." && !rootHasManifest) {
+        const candidates = discoverFrontendRootDirs(repoDir);
+        if (candidates.length > 0) {
+          effectiveRootDir = candidates[0].path;
+          await sendLog(
+            callbackBaseUrl,
+            deploymentId,
+            "cloning",
+            "info",
+            `[Auto-Detect] Selected frontend directory: ${effectiveRootDir}/`
+          );
+        }
       }
     }
 
     const projectDir = path.resolve(repoDir, effectiveRootDir);
-    if (!fs.existsSync(projectDir)) {
+    if (shouldBuildFrontend && !fs.existsSync(projectDir)) {
       throw new Error(`Root directory "${effectiveRootDir}" does not exist in repo`);
     }
 
-    const hasPackageJson = fs.existsSync(path.join(projectDir, "package.json"));
-    const detected = detectStack(projectDir);
+    const hasPackageJson =
+      shouldBuildFrontend && fs.existsSync(path.join(projectDir, "package.json"));
+    const detected = shouldBuildFrontend ? detectStack(projectDir) : null;
     await sendLog(
       callbackBaseUrl,
       deploymentId,
       "cloning",
       "success",
-      `Cloned commit ${commitSha} — detected ${detected.frameworkLabel} (${detected.packageManager}).`
+      detected
+        ? `Cloned commit ${commitSha} — detected ${detected.frameworkLabel} (${detected.packageManager}).`
+        : `Cloned commit ${commitSha} — backend-only Motoko target (skipping frontend stack detection).`
     );
 
-    if (detected.framework === "nextjs") {
+    if (detected?.framework === "nextjs") {
       const adaptations = autoAdaptNextForStaticExport(projectDir);
       for (const action of adaptations) {
         await sendLog(callbackBaseUrl, deploymentId, "cloning", "info", `[Auto-Adapt] ${action}`);
@@ -143,18 +153,137 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       );
     }
 
-    const deployTarget = input.deployTarget ?? "frontend";
-    const shouldBuildFrontend = deployTarget !== "backend";
-    const shouldBuildBackend = deployTarget !== "frontend";
+function isBinaryAvailable(bin: string): boolean {
+  try {
+    execFileSync("which", [bin], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
-    const installCmd =
+function rewritePmCommand(cmd: string, targetPm: "npm" | "npx-pnpm" | "npx-yarn"): string {
+  const trimmed = cmd.trim();
+  if (targetPm === "npx-pnpm" && /^pnpm(\s|$)/.test(trimmed)) {
+    return trimmed.replace(/^pnpm\b/, "npx --yes pnpm");
+  }
+  if (targetPm === "npx-yarn" && /^yarn(\s|$)/.test(trimmed)) {
+    return trimmed.replace(/^yarn\b/, "npx --yes yarn");
+  }
+  if (targetPm === "npm") {
+    if (/^(pnpm|yarn|bun)\s+install\b/.test(trimmed) || /^(pnpm|yarn|bun)$/.test(trimmed)) {
+      return "npm install --legacy-peer-deps";
+    }
+    if (/^(pnpm|yarn|bun)\s+run\s+/.test(trimmed)) {
+      return trimmed.replace(/^(pnpm|yarn|bun)\s+run\s+/, "npm run ");
+    }
+    if (/^(pnpm|yarn|bun)\s+/.test(trimmed)) {
+      return trimmed.replace(/^(pnpm|yarn|bun)\s+/, "npm run ");
+    }
+  }
+  return trimmed;
+}
+
+function isMonorepoRoot(repoDir: string, projectDir: string): boolean {
+  if (path.resolve(repoDir) === path.resolve(projectDir)) return false;
+  if (fs.existsSync(path.join(repoDir, "pnpm-workspace.yaml"))) return true;
+  const rootPkgPath = path.join(repoDir, "package.json");
+  if (!fs.existsSync(rootPkgPath)) return false;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(rootPkgPath, "utf8")) as {
+      workspaces?: unknown;
+    };
+    return Boolean(pkg.workspaces);
+  } catch {
+    return false;
+  }
+}
+
+function computeLockfileHash(dir: string): string | null {
+  for (const name of ["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb"]) {
+    const full = path.join(dir, name);
+    if (fs.existsSync(full)) {
+      const h = crypto.createHash("sha256");
+      h.update(name);
+      h.update(fs.readFileSync(full));
+      return h.digest("hex").slice(0, 16);
+    }
+  }
+  return null;
+}
+
+    let installCmd =
       shouldBuildFrontend && hasPackageJson
-        ? input.installCmd?.trim() || detected.installCmd
+        ? input.installCmd?.trim() || detected?.installCmd || "npm install"
         : "";
+    let usedNpmFallback = false;
+    const installCwd =
+      installCmd && isMonorepoRoot(repoDir, projectDir) ? repoDir : projectDir;
+    const lockHash = installCmd ? computeLockfileHash(installCwd) : null;
+    const nmCacheDir = lockHash
+      ? path.join(ARTIFACTS_DIR, "_nm_cache", lockHash)
+      : null;
+
     if (installCmd) {
+      if (installCwd !== projectDir) {
+        await sendLog(
+          callbackBaseUrl,
+          deploymentId,
+          "installing",
+          "info",
+          "[Monorepo] Workspace root detected — installing dependencies from repository root."
+        );
+      }
+
+      if (nmCacheDir && fs.existsSync(nmCacheDir)) {
+        const targetNm = path.join(installCwd, "node_modules");
+        if (!fs.existsSync(targetNm)) {
+          await sendLog(
+            callbackBaseUrl,
+            deploymentId,
+            "installing",
+            "info",
+            `[Cache] Restoring cached node_modules (${lockHash})...`
+          );
+          fs.cpSync(nmCacheDir, targetNm, { recursive: true });
+        }
+      }
+      const leadBin = installCmd.trim().split(/\s+/)[0] ?? "";
+      if ((leadBin === "pnpm" || leadBin === "yarn" || leadBin === "bun") && !isBinaryAvailable(leadBin)) {
+        if (leadBin === "pnpm" && isBinaryAvailable("npx")) {
+          await sendLog(
+            callbackBaseUrl,
+            deploymentId,
+            "installing",
+            "warn",
+            `"pnpm" is not installed globally — using npx pnpm fallback.`
+          );
+          installCmd = rewritePmCommand(installCmd, "npx-pnpm");
+        } else if (leadBin === "yarn" && isBinaryAvailable("npx")) {
+          await sendLog(
+            callbackBaseUrl,
+            deploymentId,
+            "installing",
+            "warn",
+            `"yarn" is not installed globally — using npx yarn fallback.`
+          );
+          installCmd = rewritePmCommand(installCmd, "npx-yarn");
+        } else {
+          await sendLog(
+            callbackBaseUrl,
+            deploymentId,
+            "installing",
+            "warn",
+            `"${leadBin}" is not installed globally — falling back to npm.`
+          );
+          installCmd = rewritePmCommand(installCmd, "npm");
+          usedNpmFallback = true;
+        }
+      }
+
       await sendLog(callbackBaseUrl, deploymentId, "installing", "info", `Running: ${installCmd}`, "installing");
-      const installRes = await runProcess(installCmd, [], {
-        cwd: projectDir,
+      let installRes = await runProcess(installCmd, [], {
+        cwd: installCwd,
         env: injectedEnv,
         shell: true,
         deploymentId,
@@ -163,8 +292,37 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
         },
       });
       if (signal.aborted) return;
+
+      if (installRes.code !== 0 && !usedNpmFallback && !installCmd.startsWith("npm ")) {
+        await sendLog(
+          callbackBaseUrl,
+          deploymentId,
+          "installing",
+          "warn",
+          `Primary install exited with ${installRes.code} — retrying with npm install --legacy-peer-deps...`
+        );
+        usedNpmFallback = true;
+        installRes = await runProcess("npm install --legacy-peer-deps", [], {
+          cwd: installCwd,
+          env: injectedEnv,
+          shell: true,
+          deploymentId,
+          onLine: (line, isErr) => {
+            void sendLog(callbackBaseUrl, deploymentId, "installing", isErr ? "warn" : "info", line);
+          },
+        });
+        if (signal.aborted) return;
+      }
+
       if (installRes.code !== 0) {
         throw new Error(`Install command failed with exit code ${installRes.code}`);
+      }
+      if (nmCacheDir && !fs.existsSync(nmCacheDir)) {
+        const builtNm = path.join(installCwd, "node_modules");
+        if (fs.existsSync(builtNm)) {
+          fs.mkdirSync(path.dirname(nmCacheDir), { recursive: true });
+          fs.cpSync(builtNm, nmCacheDir, { recursive: true });
+        }
       }
       await sendLog(callbackBaseUrl, deploymentId, "installing", "success", "Dependencies installed cleanly.");
     } else {
@@ -268,8 +426,24 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
       return;
     }
 
-    const buildCmd = hasPackageJson ? input.buildCmd?.trim() || detected.buildCmd : "";
+    let buildCmd = hasPackageJson ? input.buildCmd?.trim() || detected?.buildCmd || "npm run build" : "";
     if (buildCmd) {
+      if (usedNpmFallback) {
+        buildCmd = rewritePmCommand(buildCmd, "npm");
+      } else {
+        const buildBin = buildCmd.trim().split(/\s+/)[0] ?? "";
+        if (buildBin === "pnpm" && !isBinaryAvailable("pnpm")) {
+          buildCmd = isBinaryAvailable("npx")
+            ? rewritePmCommand(buildCmd, "npx-pnpm")
+            : rewritePmCommand(buildCmd, "npm");
+        } else if (buildBin === "yarn" && !isBinaryAvailable("yarn")) {
+          buildCmd = isBinaryAvailable("npx")
+            ? rewritePmCommand(buildCmd, "npx-yarn")
+            : rewritePmCommand(buildCmd, "npm");
+        } else if (buildBin === "bun" && !isBinaryAvailable("bun")) {
+          buildCmd = rewritePmCommand(buildCmd, "npm");
+        }
+      }
       await sendLog(callbackBaseUrl, deploymentId, "building", "info", `Running: ${buildCmd}`, "building");
       const buildRes = await runProcess(buildCmd, [], {
         cwd: projectDir,
@@ -293,14 +467,22 @@ export async function executeBuildJob(input: BuildJobInput): Promise<void> {
     }
 
     const rawOut = input.outputDir?.trim();
-    const outRel = !hasPackageJson
-      ? "."
-      : rawOut && !(detected.framework === "nextjs" && rawOut === "dist")
+    let outRel = !hasPackageJson
+      ? detected?.outputDir || "."
+      : rawOut && !(detected?.framework === "nextjs" && rawOut === "dist")
         ? rawOut
-        : detected.outputDir || ".";
-    const builtOutDir = path.resolve(projectDir, outRel);
+        : detected?.outputDir || ".";
+    let builtOutDir = path.resolve(projectDir, outRel);
     if (!fs.existsSync(builtOutDir)) {
-      throw new Error(`Configured output directory "${outRel}" was not produced by the build.`);
+      const fallbackOut = ["out", "dist", "build", ".output/public", "public", "docs"].find((cand) =>
+        fs.existsSync(path.join(projectDir, cand, "index.html"))
+      );
+      if (fallbackOut) {
+        outRel = fallbackOut;
+        builtOutDir = path.resolve(projectDir, fallbackOut);
+      } else {
+        throw new Error(`Configured output directory "${outRel}" was not produced by the build.`);
+      }
     }
 
     copyDirectoryRecursive(builtOutDir, artifactDir);

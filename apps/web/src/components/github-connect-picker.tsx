@@ -12,6 +12,7 @@ import {
   RefreshCwGlassIcon,
 } from "@thesvg/ui-react";
 import { GitHubRepoList } from "@/components/github/GitHubRepoList";
+import { AlertConfirmation } from "@/components/ui/alert-confirmation";
 import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,7 @@ export function GitHubConnectPicker({
   const [oauthConfigured, setOauthConfigured] = useState(false);
   const [user, setUser] = useState<GitHubUser | null>(null);
   const [repos, setRepos] = useState<GitHubRepoItem[]>([]);
+  const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [visibility, setVisibility] = useState<"all" | "public" | "private">("all");
   const [showTokenForm, setShowTokenForm] = useState(false);
@@ -270,7 +272,7 @@ export function GitHubConnectPicker({
                         size="sm"
                         className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
                         disabled={busy}
-                        onClick={() => void handleDisconnect()}
+                        onClick={() => setConfirmDisconnectOpen(true)}
                       >
                         Disconnect
                       </Button>
@@ -365,6 +367,22 @@ export function GitHubConnectPicker({
           ) : null}
         </CardContent>
       ) : null}
+
+      <AlertConfirmation
+        open={confirmDisconnectOpen}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmDisconnectOpen(false);
+        }}
+        title="Disconnect GitHub Token?"
+        description="This removes your saved GitHub Personal Access Token from FalconCloud and clears the cached repository list. You can reconnect anytime."
+        confirmLabel={busy ? "Disconnecting..." : "Disconnect"}
+        destructive
+        busy={busy}
+        onConfirm={async () => {
+          await handleDisconnect();
+          setConfirmDisconnectOpen(false);
+        }}
+      />
     </Card>
   );
 }

@@ -3,6 +3,13 @@ export type FrameworkType =
   | "vite"
   | "astro"
   | "cra"
+  | "nuxt"
+  | "sveltekit"
+  | "angular"
+  | "gatsby"
+  | "docusaurus"
+  | "remix"
+  | "php"
   | "static"
   | "unknown";
 

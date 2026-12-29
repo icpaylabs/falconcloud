@@ -50,6 +50,48 @@ export const FRAMEWORKS: readonly FrameworkDefinition[] = [
     configFiles: [],
     outputDir: "build",
   },
+  {
+    id: "nuxt",
+    label: "Nuxt",
+    dependencies: ["nuxt", "nuxt3"],
+    configFiles: ["nuxt.config.ts", "nuxt.config.mjs", "nuxt.config.js"],
+    outputDir: ".output/public",
+  },
+  {
+    id: "sveltekit",
+    label: "SvelteKit",
+    dependencies: ["@sveltejs/kit"],
+    configFiles: ["svelte.config.js", "svelte.config.ts", "svelte.config.mjs"],
+    outputDir: "build",
+  },
+  {
+    id: "angular",
+    label: "Angular",
+    dependencies: ["@angular/core"],
+    configFiles: ["angular.json"],
+    outputDir: "dist",
+  },
+  {
+    id: "gatsby",
+    label: "Gatsby",
+    dependencies: ["gatsby"],
+    configFiles: ["gatsby-config.ts", "gatsby-config.js", "gatsby-config.mjs"],
+    outputDir: "public",
+  },
+  {
+    id: "docusaurus",
+    label: "Docusaurus",
+    dependencies: ["@docusaurus/core"],
+    configFiles: ["docusaurus.config.ts", "docusaurus.config.js", "docusaurus.config.mjs"],
+    outputDir: "build",
+  },
+  {
+    id: "remix",
+    label: "Remix / React Router",
+    dependencies: ["@remix-run/react", "@react-router/dev"],
+    configFiles: ["remix.config.js", "react-router.config.ts"],
+    outputDir: "build/client",
+  },
 ];
 
 const INSTALL_COMMANDS: Record<PackageManagerType, string> = {
@@ -69,15 +111,22 @@ const BUILD_COMMANDS: Record<PackageManagerType, string> = {
 };
 
 export function detectPackageManager(projectDir: string): PackageManagerType {
-  if (fs.existsSync(path.join(projectDir, "pnpm-lock.yaml"))) return "pnpm";
-  if (fs.existsSync(path.join(projectDir, "yarn.lock"))) return "yarn";
-  if (
-    fs.existsSync(path.join(projectDir, "bun.lock")) ||
-    fs.existsSync(path.join(projectDir, "bun.lockb"))
-  ) {
-    return "bun";
+  // Walk up to 3 parent directories to support monorepo root lockfiles
+  let cur = path.resolve(projectDir);
+  for (let depth = 0; depth < 4; depth++) {
+    if (fs.existsSync(path.join(cur, "pnpm-lock.yaml"))) return "pnpm";
+    if (fs.existsSync(path.join(cur, "yarn.lock"))) return "yarn";
+    if (
+      fs.existsSync(path.join(cur, "bun.lock")) ||
+      fs.existsSync(path.join(cur, "bun.lockb"))
+    ) {
+      return "bun";
+    }
+    if (fs.existsSync(path.join(cur, "package-lock.json"))) return "npm";
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
   }
-  if (fs.existsSync(path.join(projectDir, "package-lock.json"))) return "npm";
   if (fs.existsSync(path.join(projectDir, "package.json"))) return "npm";
   return "none";
 }

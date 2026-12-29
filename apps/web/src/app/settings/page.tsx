@@ -8,6 +8,7 @@ import {
   ServerGlassIcon,
   ShieldGlassIcon,
 } from "@thesvg/ui-react";
+import { OnboardingWizard } from "@/components/onboarding-wizard";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/sonner";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ export default function SettingsPage() {
   const [form, setForm] = useState<SettingsState>({ ...DEFAULT_OPERATOR_SETTINGS });
   const [runnerHealthy, setRunnerHealthy] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [liveRate, setLiveRate] = useState<{
     tcyclesPerIcp: number;
     icpPerTcycles: number;
@@ -101,11 +103,25 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          Configure build runner, ICP Ledger, and cycles pricing.
-        </p>
+      <OnboardingWizard
+        open={onboardingOpen}
+        onOpenChange={setOnboardingOpen}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+          <p className="text-sm text-muted-foreground">
+            Configure build runner, ICP Ledger, and cycles pricing.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setOnboardingOpen(true)}
+        >
+          Run Setup Wizard
+        </Button>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">

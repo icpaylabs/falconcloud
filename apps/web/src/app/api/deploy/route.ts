@@ -55,6 +55,18 @@ export async function POST(req: Request) {
       );
     }
 
+    const op = getOperatorSettings();
+    if (!op.operator_principal || op.operator_principal === "2vxsx-fae") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Operator principal is not configured (currently anonymous 2vxsx-fae). Configure your operator principal in Settings or Wallet before deploying.",
+        },
+        { status: 400 }
+      );
+    }
+
     const { db } = getDb();
     const now = new Date();
     const branch = body.branch?.trim() || "main";
@@ -202,7 +214,6 @@ export async function POST(req: Request) {
       message: `Deployment ${deploymentId} queued for ${projectName} (${repoUrl}@${branch}).`,
     });
 
-    const op = getOperatorSettings();
     const runnerUrl = op.runner_url.replace(/\/$/, "");
     const callbackBaseUrl = getCallbackBaseUrl(req.url);
 

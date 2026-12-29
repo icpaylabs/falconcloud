@@ -8,7 +8,7 @@ type ToasterProps = ComponentProps<typeof Sonner>;
 
 function SuccessIcon() {
   return (
-    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
       <svg viewBox="0 0 16 16" className="size-3.5 fill-none stroke-current" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M3.5 8.5 6.5 11.5 12.5 5" />
       </svg>
@@ -18,7 +18,7 @@ function SuccessIcon() {
 
 function ErrorIcon() {
   return (
-    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-destructive text-white">
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground">
       <svg viewBox="0 0 16 16" className="size-3.5 fill-none stroke-current" strokeWidth="2.2" strokeLinecap="round">
         <path d="M5 5l6 6M11 5l-6 6" />
       </svg>

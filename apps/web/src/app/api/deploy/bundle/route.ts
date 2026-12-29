@@ -24,6 +24,18 @@ export async function POST(req: Request) {
       );
     }
 
+    const op = getOperatorSettings();
+    if (!op.operator_principal || op.operator_principal === "2vxsx-fae") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Operator principal is not configured (currently anonymous 2vxsx-fae). Configure your operator principal in Settings or Wallet before deploying.",
+        },
+        { status: 400 }
+      );
+    }
+
     const { db } = getDb();
     const now = new Date();
     const projectId = generateId("prj");
@@ -65,7 +77,6 @@ export async function POST(req: Request) {
       message: `Packaging ${files.length} uploaded static asset(s) for ${name}...`,
     });
 
-    const op = getOperatorSettings();
     const runnerUrl = op.runner_url.replace(/\/$/, "");
     const callbackBaseUrl = getCallbackBaseUrl(req.url);
 

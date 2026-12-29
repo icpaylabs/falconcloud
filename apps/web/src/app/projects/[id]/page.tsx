@@ -81,9 +81,15 @@ function ProjectDetailContent() {
             <h1 className="text-2xl font-bold tracking-tight">{state.project.name}</h1>
             <FrameworkBadge framework={state.project.framework} />
           </div>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
-            {state.project.repoUrl} • branch: {state.project.branch} • output:{" "}
-            {state.project.outputDir}
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-all font-mono text-xs text-muted-foreground">
+            <span>{state.project.repoUrl}</span>
+            <span>• branch: {state.project.branch}</span>
+            {state.project.deployTarget !== "backend" ? (
+              <span>• output: {state.project.outputDir}</span>
+            ) : null}
+            {state.project.deployTarget !== "frontend" ? (
+              <span>• backend: {state.project.backendDir ?? "backend"}</span>
+            ) : null}
           </p>
         </div>
 

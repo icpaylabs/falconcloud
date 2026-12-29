@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronDownGlassIcon, LockGlassIcon } from "@thesvg/ui-react";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 export interface ConnectedRepoOption {
@@ -12,18 +17,6 @@ export interface ConnectedRepoOption {
   htmlUrl: string;
   isPrivate: boolean;
   defaultBranch: string;
-}
-
-function useClickOutside(ref: React.RefObject<HTMLElement | null>, onClose: () => void) {
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [ref, onClose]);
 }
 
 export function RepoUrlCombobox({
@@ -41,8 +34,6 @@ export function RepoUrlCombobox({
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useClickOutside(containerRef, () => setOpen(false));
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return repos.slice(0, 30);
@@ -52,28 +43,40 @@ export function RepoUrlCombobox({
   }, [repos, query]);
 
   return (
-    <div ref={containerRef} className="relative">
-      <Input
-        id="repo-url"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="https://github.com/owner/repo"
-        className={cn("font-mono text-xs", repos.length > 0 && "pr-9")}
-      />
-      {repos.length > 0 ? (
-        <button
-          type="button"
-          aria-label="Choose connected GitHub repository"
-          title="Choose connected GitHub repository"
-          onClick={() => setOpen((v) => !v)}
-          className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-        >
-          <ChevronDownGlassIcon className={cn("size-3.5 transition-transform", open && "rotate-180")} />
-        </button>
-      ) : null}
+    <Popover open={open} onOpenChange={setOpen}>
+      <div ref={containerRef} className="relative">
+        <Input
+          id="repo-url"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="https://github.com/owner/repo"
+          className={cn("font-mono text-xs", repos.length > 0 && "pr-9")}
+        />
+        {repos.length > 0 ? (
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                aria-label="Choose connected GitHub repository"
+                title="Choose connected GitHub repository"
+                className="absolute right-1.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+              />
+            }
+          >
+            <ChevronDownGlassIcon
+              className={cn("size-3.5 transition-transform", open && "rotate-180")}
+            />
+          </PopoverTrigger>
+        ) : null}
+      </div>
 
-      {open && repos.length > 0 ? (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-popover shadow-xl">
+      {repos.length > 0 ? (
+        <PopoverContent
+          anchor={containerRef}
+          align="start"
+          sideOffset={6}
+          className="w-(--anchor-width) overflow-hidden rounded-xl p-0 shadow-xl"
+        >
           <div className="border-b border-border/60 p-2">
             <Input
               value={query}
@@ -107,7 +110,7 @@ export function RepoUrlCombobox({
                   >
                     <span className="flex min-w-0 items-center gap-1.5 font-mono">
                       {repo.isPrivate ? (
-                        <LockGlassIcon className="size-3 shrink-0 text-amber-400" />
+                        <LockGlassIcon className="size-3 shrink-0 text-warning" />
                       ) : null}
                       <span className="truncate">{repo.fullName}</span>
                     </span>
@@ -119,9 +122,9 @@ export function RepoUrlCombobox({
               })
             )}
           </div>
-        </div>
+        </PopoverContent>
       ) : null}
-    </div>
+    </Popover>
   );
 }
 
@@ -137,31 +140,41 @@ export function BranchCombobox({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useClickOutside(containerRef, () => setOpen(false));
-
   return (
-    <div ref={containerRef} className="relative">
-      <Input
-        id="branch"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="main"
-        className={cn("font-mono text-xs", branches.length > 1 && "pr-8")}
-      />
-      {branches.length > 1 ? (
-        <button
-          type="button"
-          aria-label="Choose branch"
-          title="Choose branch"
-          onClick={() => setOpen((v) => !v)}
-          className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-        >
-          <ChevronDownGlassIcon className={cn("size-3 transition-transform", open && "rotate-180")} />
-        </button>
-      ) : null}
+    <Popover open={open} onOpenChange={setOpen}>
+      <div ref={containerRef} className="relative">
+        <Input
+          id="branch"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="main"
+          className={cn("font-mono text-xs", branches.length > 1 && "pr-8")}
+        />
+        {branches.length > 1 ? (
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                aria-label="Choose branch"
+                title="Choose branch"
+                className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+              />
+            }
+          >
+            <ChevronDownGlassIcon
+              className={cn("size-3 transition-transform", open && "rotate-180")}
+            />
+          </PopoverTrigger>
+        ) : null}
+      </div>
 
-      {open && branches.length > 1 ? (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-xl">
+      {branches.length > 1 ? (
+        <PopoverContent
+          anchor={containerRef}
+          align="start"
+          sideOffset={6}
+          className="max-h-48 w-(--anchor-width) overflow-y-auto rounded-xl p-1 shadow-xl"
+        >
           {branches.map((b) => (
             <button
               key={b}
@@ -178,8 +191,8 @@ export function BranchCombobox({
               {b}
             </button>
           ))}
-        </div>
+        </PopoverContent>
       ) : null}
-    </div>
+    </Popover>
   );
 }

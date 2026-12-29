@@ -130,7 +130,7 @@ export function ProjectMonitorTab({
                           daysReserved >= 90
                             ? "text-success"
                             : daysReserved >= 30
-                              ? "text-amber-400"
+                              ? "text-warning"
                               : "text-destructive"
                         )}
                       >

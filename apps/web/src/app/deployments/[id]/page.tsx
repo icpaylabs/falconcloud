@@ -28,6 +28,7 @@ export default function DeploymentDetailPage() {
   const params = useParams<{ id: string }>();
   const deploymentId = params.id;
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [confirmRedeployOpen, setConfirmRedeployOpen] = useState(false);
 
   const {
     deployment,
@@ -93,7 +94,7 @@ export default function DeploymentDetailPage() {
           ) : null}
           {project ? (
             <>
-              <Button size="sm" onClick={() => void handleRedeploy()} disabled={redeploying}>
+              <Button size="sm" onClick={() => setConfirmRedeployOpen(true)} disabled={redeploying}>
                 {redeploying ? (
                   <Spinner data-icon="inline-start" />
                 ) : (
@@ -132,7 +133,7 @@ export default function DeploymentDetailPage() {
                 </CardDescription>
               </div>
               {project ? (
-                <Button size="sm" onClick={() => void handleRedeploy()} disabled={redeploying}>
+                <Button size="sm" onClick={() => setConfirmRedeployOpen(true)} disabled={redeploying}>
                   {redeploying ? (
                     <Spinner data-icon="inline-start" />
                   ) : (
@@ -192,6 +193,21 @@ export default function DeploymentDetailPage() {
         onConfirm={async () => {
           await handleCancelDeployment();
           setConfirmCancelOpen(false);
+        }}
+      />
+
+      <AlertConfirmation
+        open={confirmRedeployOpen}
+        onOpenChange={(open) => {
+          if (!open && !redeploying) setConfirmRedeployOpen(false);
+        }}
+        title={`Redeploy ${project?.name ?? "Project"}?`}
+        description={`Starts a fresh build from branch "${deployment?.branch ?? "main"}" and prepares a new on-chain deployment.`}
+        confirmLabel={redeploying ? "Starting..." : "Confirm Redeploy"}
+        busy={redeploying}
+        onConfirm={async () => {
+          await handleRedeploy();
+          setConfirmRedeployOpen(false);
         }}
       />
     </div>

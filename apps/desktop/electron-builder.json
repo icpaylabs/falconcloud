@@ -1,0 +1,78 @@
+{
+  "$schema": "https://www.electron.build/configuration.schema.json",
+  "appId": "io.falconcloud.desktop",
+  "productName": "FalconCloud",
+  "electronVersion": "35.7.5",
+  "publish": [
+    {
+      "provider": "generic",
+      "url": "https://falconcloud-releases.icpay-app.workers.dev"
+    }
+  ],
+  "copyright": "Copyright © 2026 FalconCloud",
+  "directories": {
+    "output": "release",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist/**/*",
+    "assets/**/*",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "../web/.next",
+      "to": "app/apps/web/.next",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "../web/public",
+      "to": "app/apps/web/public",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "../web/package.json",
+      "to": "app/apps/web/package.json"
+    },
+    {
+      "from": "../runner/dist",
+      "to": "app/apps/runner/dist",
+      "filter": ["**/*"]
+    },
+    {
+      "from": "../runner/package.json",
+      "to": "app/apps/runner/package.json"
+    }
+  ],
+  "mac": {
+    "category": "public.app-category.developer-tools",
+    "icon": "assets/icon.png",
+    "target": [
+      {
+        "target": "dmg",
+        "arch": ["arm64"]
+      },
+      {
+        "target": "zip",
+        "arch": ["arm64"]
+      }
+    ],
+    "artifactName": "FalconCloud-${version}-mac-${arch}.${ext}"
+  },
+  "win": {
+    "icon": "assets/icon.png",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "artifactName": "FalconCloud-${version}-win-${arch}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true
+  }
+}

@@ -75,13 +75,14 @@ export function ProjectDomainsTab({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={(e) => void onAddDomain(e)} className="flex gap-2">
+          <form onSubmit={(e) => void onAddDomain(e)} className="flex flex-col gap-2 sm:flex-row">
             <Input
               value={newDomain}
               onChange={(e) => setNewDomain(e.target.value)}
               placeholder="app.yourdomain.com"
+              className="flex-1"
             />
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy} className="shrink-0">
               Add Domain
             </Button>
           </form>
@@ -95,7 +96,9 @@ export function ProjectDomainsTab({
           ) : (
             <div>
               {domains.map((d, idx) => {
-                const canisterId = canisters[0]?.canisterId ?? "<canister-id>";
+                const assetCanister =
+                  canisters.find((c) => c.canisterType !== "backend") ?? canisters[0];
+                const canisterId = assetCanister?.canisterId ?? "<canister-id>";
                 const isApex = d.hostname.split(".").length <= 2;
                 const subLabel = isApex ? "@" : d.hostname.split(".")[0];
                 const diag = domainDiagnostics[d.id];

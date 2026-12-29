@@ -29,6 +29,18 @@ export async function POST(
       );
     }
 
+    const op = getOperatorSettings();
+    if (!op.operator_principal || op.operator_principal === "2vxsx-fae") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Operator principal is not configured (currently anonymous 2vxsx-fae). Configure your operator principal in Settings or Wallet before deploying.",
+        },
+        { status: 400 }
+      );
+    }
+
     let body: { branch?: string; githubToken?: string } = {};
     try {
       body = (await req.json()) as { branch?: string; githubToken?: string };
@@ -67,7 +79,6 @@ export async function POST(
 
     const decryptedEnv = getProjectBuildEnv(project.id);
 
-    const op = getOperatorSettings();
     const runnerUrl = op.runner_url.replace(/\/$/, "");
     const callbackBaseUrl = getCallbackBaseUrl(req.url);
 

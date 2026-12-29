@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRightGlassIcon,
   CircleCheckGlassIcon,
-  CpuGlassIcon,
   GitBranchGlassIcon,
   GlobeGlassIcon,
   LayersGlassIcon,
@@ -16,6 +15,7 @@ import {
   ShieldCheckGlassIcon,
 } from "@thesvg/ui-react";
 import { GitHubConnectPicker } from "@/components/github-connect-picker";
+import { OnboardingWizard } from "@/components/onboarding-wizard";
 import { RecentDeploymentsSection } from "@/components/overview/RecentDeploymentsSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,7 +68,30 @@ export default function HomePage() {
   const router = useRouter();
   const [repoUrl, setRepoUrl] = useState("");
   const [navigating, setNavigating] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const { deployments, projectCount, runnerHealthy } = useOverviewData();
+
+  useEffect(() => {
+    const forceOnboarding =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("onboarding") === "1";
+    if (forceOnboarding) {
+      setOnboardingOpen(true);
+      return;
+    }
+    let active = true;
+    void fetch("/api/onboarding", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; completed?: boolean }) => {
+        if (active && d.ok && !d.completed) {
+          setOnboardingOpen(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleQuickStart = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,14 +109,13 @@ export default function HomePage() {
 
   return (
     <div className="space-y-12">
+      <OnboardingWizard
+        open={onboardingOpen}
+        onOpenChange={setOnboardingOpen}
+      />
       <section className="relative py-8 sm:py-14">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-12 bottom-0 -z-10 bg-[radial-gradient(ellipse_65%_55%_at_50%_20%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent_70%)]"
-        />
         <div className="mx-auto flex max-w-3xl flex-col items-center space-y-5 text-center">
           <Badge variant="secondary">
-            <CpuGlassIcon className="size-3.5" />
             Open-Source • 100% TypeScript • On-Chain ICP
           </Badge>
 

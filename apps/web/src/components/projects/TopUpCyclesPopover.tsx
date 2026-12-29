@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { PlusGlassIcon } from "@thesvg/ui-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn, formatCycles } from "@/lib/utils";
 
 const CYCLES_PRESETS = [
@@ -33,27 +38,17 @@ export function TopUpCyclesPopover({
   const [open, setOpen] = useState(false);
   const [icpInput, setIcpInput] = useState("");
   const [tcyclesPerIcp, setTcyclesPerIcp] = useState<number | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    if (tcyclesPerIcp === null) {
-      void fetch("/api/icp/cycles-rate")
-        .then((r) => r.json())
-        .then((d: { ok?: boolean; tcyclesPerIcp?: number }) => {
-          if (d.ok && typeof d.tcyclesPerIcp === "number") {
-            setTcyclesPerIcp(d.tcyclesPerIcp);
-          }
-        })
-        .catch(() => undefined);
-    }
-    return () => document.removeEventListener("mousedown", handler);
+    if (!open || tcyclesPerIcp !== null) return;
+    void fetch("/api/icp/cycles-rate")
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; tcyclesPerIcp?: number }) => {
+        if (d.ok && typeof d.tcyclesPerIcp === "number") {
+          setTcyclesPerIcp(d.tcyclesPerIcp);
+        }
+      })
+      .catch(() => undefined);
   }, [open, tcyclesPerIcp]);
 
   const handleIcpChange = (val: string) => {
@@ -65,20 +60,23 @@ export function TopUpCyclesPopover({
   };
 
   return (
-    <div ref={containerRef} className="relative ml-auto">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={busy}
-        onClick={() => setOpen((v) => !v)}
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            className="ml-auto"
+          />
+        }
       >
         <PlusGlassIcon className="size-3.5" />
         Top Up Cycles
-      </Button>
+      </PopoverTrigger>
 
-      {open ? (
-        <div className="absolute right-0 top-full z-50 mt-2 w-80 space-y-3 rounded-xl border border-border bg-popover p-4 shadow-2xl">
+      <PopoverContent align="end" sideOffset={8} className="w-80 space-y-3 rounded-xl p-4">
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-foreground">Quick Choose</p>
             <div className="grid grid-cols-5 gap-1.5">
@@ -154,8 +152,7 @@ export function TopUpCyclesPopover({
           >
             Top Up {formatCycles(topupCycles)}
           </Button>
-        </div>
-      ) : null}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

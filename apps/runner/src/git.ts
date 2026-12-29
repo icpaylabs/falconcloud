@@ -19,9 +19,17 @@ const PRIORITY_FRONTEND_DIRS = [
   "app",
   "apps/web",
   "apps/frontend",
+  "apps/site",
+  "apps/docs",
+  "apps/client",
+  "apps/app",
   "packages/web",
   "packages/frontend",
+  "packages/app",
   "site",
+  "docs",
+  "public",
+  "src",
 ];
 
 const SKIP_SCAN_DIRS = new Set([

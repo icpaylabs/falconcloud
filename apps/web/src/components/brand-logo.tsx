@@ -17,7 +17,7 @@ export function BrandLogo({
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
       <div
-        className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 ring-1 ring-border/60"
+        className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg"
         style={{ width: size, height: size }}
       >
         <Image
@@ -35,7 +35,7 @@ export function BrandLogo({
             FalconCloud
           </span>
           {subtitle ? (
-            <span className="mt-0.5 text-[11px] font-medium leading-none text-muted-foreground">
+            <span className="mt-0.5 hidden text-[11px] font-medium leading-none text-muted-foreground sm:block">
               {subtitle}
             </span>
           ) : null}

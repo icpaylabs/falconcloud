@@ -39,6 +39,9 @@ export function LiveSuccessCard({
   paymentIntent,
   onCopy,
 }: LiveSuccessCardProps) {
+  const isBackendOnly = project?.deployTarget === "backend";
+  const isFullstack = project?.deployTarget === "fullstack";
+
   return (
     <Card className="border-success/40 bg-success/5">
       <CardHeader>
@@ -49,7 +52,11 @@ export function LiveSuccessCard({
               Deployed 100% On-Chain!
             </CardTitle>
             <CardDescription>
-              Your static bundle is committed to an ICP Asset Canister and live globally.
+              {isBackendOnly
+                ? "Your Motoko canister WASM is installed and running on the Internet Computer."
+                : isFullstack
+                  ? "Your frontend Asset Canister and Motoko backend canister are live on the Internet Computer."
+                  : "Your static bundle is committed to an ICP Asset Canister and live globally."}
             </CardDescription>
           </div>
           {deployment.liveUrl ? (
@@ -106,19 +113,22 @@ export function LiveSuccessCard({
           <div className="rounded-lg border border-border bg-muted/40 p-3">
             <p className="text-muted-foreground">Build Duration</p>
             <p className="mt-1 font-semibold">
-              {formatDuration(deployment.durationMs)} • {deployment.assetCount} files
+              {formatDuration(deployment.durationMs)} •{" "}
+              {isBackendOnly ? "Motoko WASM" : `${deployment.assetCount} files`}
             </p>
           </div>
         </div>
 
         {project ? (
           <div className="flex flex-wrap gap-2 pt-1">
-            <Link href={`/projects/${project.id}?tab=domains`}>
-              <Button variant="outline" size="sm">
-                <GlobeGlassIcon className="h-3.5 w-3.5" />
-                Add Custom Domain
-              </Button>
-            </Link>
+            {!isBackendOnly ? (
+              <Link href={`/projects/${project.id}?tab=domains`}>
+                <Button variant="outline" size="sm">
+                  <GlobeGlassIcon className="h-3.5 w-3.5" />
+                  Add Custom Domain
+                </Button>
+              </Link>
+            ) : null}
             <Link href={`/projects/${project.id}?tab=deployments`}>
               <Button variant="outline" size="sm">
                 <RotateCcwGlassIcon className="h-3.5 w-3.5" />

@@ -112,9 +112,20 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-8 border-t border-border/50 pt-6 text-center text-xs text-muted-foreground">
+        <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-border/50 pt-6 text-xs text-muted-foreground sm:flex-row">
           <p>
             © {new Date().getFullYear()} FalconCloud. Open-source MIT License.
+          </p>
+          <p>
+            Powered by{" "}
+            <a
+              href="https://icpay.cloud"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+            >
+              ICPay
+            </a>
           </p>
         </div>
       </div>

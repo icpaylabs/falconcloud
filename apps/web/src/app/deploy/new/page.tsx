@@ -257,6 +257,7 @@ export default function NewDeployPage() {
               });
               if (!userTouchedTargetRef.current) {
                 setDeployBackend(true);
+                setDeployFrontend(Boolean(d.detectedStack));
               }
               setBackendDir(d.detectedBackend.backendDir || "backend");
               setBackendCanisterName(d.detectedBackend.canisterName || "app");
@@ -268,6 +269,7 @@ export default function NewDeployPage() {
               setDetectedBackend(null);
               if (!userTouchedTargetRef.current) {
                 setDeployBackend(false);
+                setDeployFrontend(true);
               }
             }
           }
@@ -471,7 +473,8 @@ export default function NewDeployPage() {
                     Motoko Backend Detected
                   </Badge>
                   <span className="font-mono text-[11px] text-muted-foreground">
-                    {detectedBackend.entryFile ?? `${detectedBackend.backendDir}/src/main.mo`} (2 canisters)
+                    {detectedBackend.entryFile ?? `${detectedBackend.backendDir}/src/main.mo`} (
+                    {deployFrontend && deployBackend ? "2 canisters" : "1 canister"})
                   </span>
                 </div>
               ) : null}
@@ -655,6 +658,22 @@ export default function NewDeployPage() {
               setEntryFile={setBackendEntryFile}
               detected={Boolean(detectedBackend)}
             />
+          ) : null}
+
+          {!deployFrontend && !githubConnected ? (
+            <div className="space-y-1.5 rounded-xl border border-border/70 bg-muted/15 p-4">
+              <Label htmlFor="backend-gh-token" className="text-xs text-muted-foreground">
+                GitHub Personal Access Token (Optional, for private repos)
+              </Label>
+              <Input
+                id="backend-gh-token"
+                type="password"
+                value={githubToken}
+                onChange={(e) => setGithubToken(e.target.value)}
+                placeholder="ghp_... (leave blank for public repos)"
+                className="font-mono text-xs"
+              />
+            </div>
           ) : null}
 
           <div className="space-y-3 pt-1">

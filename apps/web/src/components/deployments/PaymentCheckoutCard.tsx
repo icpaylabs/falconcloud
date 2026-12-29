@@ -1,15 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import {
   ClockGlassIcon,
   CopyGlassIcon,
   GlobeGlassIcon,
-  RefreshCwGlassIcon,
   ShieldCheckGlassIcon,
   WalletBalanceGlassIcon,
   XGlassIcon,
 } from "@thesvg/ui-react";
 import { QrCode } from "@/components/qr-code";
+import { AlertConfirmation } from "@/components/ui/alert-confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,6 +55,7 @@ export function PaymentCheckoutCard({
   onCancelClick,
   onCopy,
 }: PaymentCheckoutCardProps) {
+  const [confirmOperatorOpen, setConfirmOperatorOpen] = useState(false);
   const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
   const ss = String(remainingSec % 60).padStart(2, "0");
 
@@ -189,7 +191,7 @@ export function PaymentCheckoutCard({
                 render={
                   <Button
                     variant="secondary"
-                    onClick={() => onVerify({ useOperatorCycles: true })}
+                    onClick={() => setConfirmOperatorOpen(true)}
                     disabled={verifying || cancelling}
                   />
                 }
@@ -236,12 +238,27 @@ export function PaymentCheckoutCard({
             </Button>
 
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <RefreshCwGlassIcon className="h-3.5 w-3.5 animate-spin text-primary" />
+              <Spinner className="size-3.5 text-primary" />
               Auto-polling ICP Ledger every 3s
             </span>
           </div>
         </div>
       </CardContent>
+
+      <AlertConfirmation
+        open={confirmOperatorOpen}
+        onOpenChange={(open) => {
+          if (!open && !verifying) setConfirmOperatorOpen(false);
+        }}
+        title="Deploy Using Operator Cycles?"
+        description={`Skips waiting for external ICP payment and deploys directly to ICP Mainnet using your operator Cycles Ledger balance (${formatCycles(paymentIntent.cyclesQuoted)}${operatorCyclesTc ? `, ${operatorCyclesTc} TC available` : ""}).`}
+        confirmLabel={verifying ? "Deploying..." : "Confirm Operator Deploy"}
+        busy={verifying}
+        onConfirm={() => {
+          setConfirmOperatorOpen(false);
+          onVerify({ useOperatorCycles: true });
+        }}
+      />
     </Card>
   );
 }

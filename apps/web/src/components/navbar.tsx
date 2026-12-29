@@ -5,22 +5,24 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import {
-  BookOpenGlassIcon,
   CoinsGlassIcon,
-  FolderGit2GlassIcon,
   MoonGlassIcon,
   PlusGlassIcon,
-  SettingsGlassIcon,
   SunGlassIcon,
 } from "@thesvg/ui-react";
 import { BrandLogo } from "@/components/brand-logo";
-import { StartTourButton } from "@/components/guided-tour";
+import { UpdateBadge } from "@/components/update-badge";
 import { Button } from "@/components/ui/button";
 import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { NAV_ITEMS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -124,33 +126,6 @@ export function Navbar() {
 
         <div className="app-no-drag flex items-center gap-1 sm:gap-1.5">
           <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            aria-label="Projects"
-            render={<Link href="/projects" />}
-          >
-            <FolderGit2GlassIcon className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            aria-label="Guide"
-            render={<Link href="/guide" />}
-          >
-            <BookOpenGlassIcon className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            aria-label="Settings"
-            render={<Link href="/settings" />}
-          >
-            <SettingsGlassIcon className="size-4" />
-          </Button>
-          <Button
             variant="outline"
             size="sm"
             aria-label="Open ICP Wallet"
@@ -170,11 +145,7 @@ export function Navbar() {
           >
             <CoinsGlassIcon className="size-4" />
           </Button>
-          <StartTourButton
-            variant="ghost"
-            size="sm"
-            className="hidden text-muted-foreground sm:inline-flex"
-          />
+          <UpdateBadge />
           <Button
             variant="ghost"
             size="icon"
@@ -191,6 +162,7 @@ export function Navbar() {
           <Button
             variant="ghost"
             size="icon"
+            className="hidden sm:inline-flex"
             aria-label="FalconCloud on GitHub"
             title="GitHub (icpaylabs/falconcloud)"
             render={
@@ -212,6 +184,7 @@ export function Navbar() {
           <Button
             variant="ghost"
             size="icon"
+            className="hidden sm:inline-flex"
             aria-label="ICPay on X"
             title="Follow @IcpayOfficial on X"
             render={
@@ -237,9 +210,71 @@ export function Navbar() {
               render={<Link href="/deploy/new" />}
             >
               <PlusGlassIcon className="size-4" />
-              Deploy Repo
+              <span className="hidden sm:inline">Deploy Repo</span>
+              <span className="sm:hidden">Deploy</span>
             </Button>
           ) : null}
+
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="md:hidden"
+                  aria-label="Navigation menu"
+                />
+              }
+            >
+              <svg
+                viewBox="0 0 20 20"
+                className="size-4 fill-none stroke-current"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              >
+                <path d="M3 5h14M3 10h14M3 15h14" />
+              </svg>
+            </PopoverTrigger>
+            <PopoverContent align="end" sideOffset={8} className="w-48 p-1.5">
+              <div className="flex flex-col gap-0.5">
+                {NAV_ITEMS.map((item) => {
+                  const active =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-muted/70",
+                        active ? "bg-secondary text-foreground" : "text-muted-foreground"
+                      )}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+                <div className="my-1 border-t border-border/60" />
+                <a
+                  href="https://github.com/icpaylabs/falconcloud"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+                >
+                  GitHub
+                </a>
+                <a
+                  href="https://x.com/IcpayOfficial"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+                >
+                  @IcpayOfficial on X
+                </a>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
     </header>

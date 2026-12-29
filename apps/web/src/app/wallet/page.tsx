@@ -16,7 +16,7 @@ import {
   SendGlassIcon,
   TerminalGlassIcon,
 } from "@thesvg/ui-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { QrCode } from "@/components/qr-code";
 import { AlertConfirmation } from "@/components/ui/alert-confirmation";
 import { Badge } from "@/components/ui/badge";
@@ -409,7 +409,7 @@ export default function WalletPage() {
                           </span>
                           {id.isDefault ? (
                             <Badge variant="outline" className="text-[10px]">
-                              <CircleCheckGlassIcon className="mr-1 size-2.5 text-emerald-500" />
+                              <CircleCheckGlassIcon className="mr-1 size-2.5 text-success" />
                               Active
                             </Badge>
                           ) : null}

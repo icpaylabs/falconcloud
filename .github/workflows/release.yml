@@ -1,0 +1,54 @@
+name: Release Desktop & Publish to Cloudflare R2
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "package.json"
+      - "apps/**"
+      - "packages/**"
+  workflow_dispatch:
+
+jobs:
+  build-and-publish:
+    strategy:
+      matrix:
+        include:
+          - os: macos-14
+            cmd: npm run dist:mac --workspace=@falconcloud/desktop
+          - os: windows-latest
+            cmd: npm run dist:win --workspace=@falconcloud/desktop
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install & Build Monorepo
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package Desktop Installer & Auto-Update Metadata
+        run: ${{ matrix.cmd }}
+
+      - name: Upload Artifacts + latest*.yml to Cloudflare R2
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const { execFileSync } = require("child_process");
+            const dir = "apps/desktop/release";
+            const files = fs.readdirSync(dir).filter(f => /\.(dmg|zip|exe|yml|blockmap)$/.test(f));
+            for (const f of files) {
+              execFileSync("npx", ["--yes", "wrangler", "r2", "object", "put", `icfalcon/icpay/downloads/${f}`, "--file", path.join(dir, f), "--remote"], { stdio: "inherit" });
+            }
+          '

@@ -62,10 +62,15 @@ export async function GET(
         if (balRes.ok) {
           const balJson = (await balRes.json()) as {
             ok?: boolean;
+            tc?: number | string | null;
             tCycles?: string | null;
           };
-          if (balJson.ok && balJson.tCycles) {
-            operatorCyclesTc = balJson.tCycles;
+          if (balJson.ok) {
+            if (typeof balJson.tc === "number" || typeof balJson.tc === "string") {
+              operatorCyclesTc = String(balJson.tc);
+            } else if (balJson.tCycles) {
+              operatorCyclesTc = balJson.tCycles;
+            }
           }
         }
       } catch {

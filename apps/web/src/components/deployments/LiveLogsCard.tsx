@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { TerminalGlassIcon } from "@thesvg/ui-react";
+import { DownloadGlassIcon, TerminalGlassIcon } from "@thesvg/ui-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CopyIconIndicator } from "@/components/ui/copy-button";
@@ -29,6 +29,19 @@ export function LiveLogsCard({ logs, copiedLogs, onCopyLogs }: LiveLogsCardProps
       el.scrollTop = el.scrollHeight;
     }
   }, [logs, autoScroll]);
+
+  const handleDownloadLogs = () => {
+    const content = filteredLogs
+      .map((l) => `${l.seq}\t[${l.phase}]\t[${l.level}]\t${l.message}`)
+      .join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `falconcloud-${phaseFilter}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.log`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <Card>
@@ -64,6 +77,15 @@ export function LiveLogsCard({ logs, copiedLogs, onCopyLogs }: LiveLogsCardProps
             >
               <CopyIconIndicator copied={copiedLogs} iconClassName="size-3.5" />
               {copiedLogs ? "Copied" : "Copy"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={filteredLogs.length === 0}
+              onClick={handleDownloadLogs}
+            >
+              <DownloadGlassIcon className="size-3.5" />
+              Download .log
             </Button>
           </div>
         </div>

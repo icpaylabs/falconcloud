@@ -51,16 +51,49 @@ export function detectStack(projectDir: string): StackDetectionResult {
       };
     }
 
-    if (fs.existsSync(path.join(projectDir, "index.html"))) {
+    for (const staticCandidate of [".", "public", "docs", "dist", "build"]) {
+      const htmlPath =
+        staticCandidate === "."
+          ? path.join(projectDir, "index.html")
+          : path.join(projectDir, staticCandidate, "index.html");
+      if (fs.existsSync(htmlPath)) {
+        return {
+          framework: "static",
+          frameworkLabel: "Static HTML",
+          packageManager: "none",
+          nodeVersion: null,
+          installCmd: "",
+          buildCmd: "",
+          outputDir: staticCandidate,
+          isStaticCompatible: true,
+          hasNextStaticExport: null,
+          hasApiRoutes: false,
+          hasServerActions: false,
+          warnings,
+        };
+      }
+    }
+
+    if (
+      fs.existsSync(path.join(projectDir, "index.php")) ||
+      fs.existsSync(path.join(projectDir, "composer.json"))
+    ) {
+      warnings.push({
+        code: "PHP_STATIC_ONLY",
+        severity: "error",
+        title: "PHP runtime not supported on ICP Asset Canisters",
+        message:
+          "ICP Asset Canisters serve static HTML/CSS/JS bundles. Export your PHP site to static HTML (e.g. dist/ or public/index.html) or use a Motoko backend canister for server logic.",
+      });
       return {
-        framework: "static",
-        frameworkLabel: "Static HTML",
+        framework: "php",
+        frameworkLabel: "PHP (Static Export Required)",
         packageManager: "none",
         nodeVersion: null,
         installCmd: "",
         buildCmd: "",
         outputDir: ".",
-        isStaticCompatible: true,
+        isStaticCompatible: false,
         hasNextStaticExport: null,
         hasApiRoutes: false,
         hasServerActions: false,
